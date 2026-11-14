@@ -1,5 +1,10 @@
 package com.example.upnconecta.explorar
 
+import com.example.upnconecta.data.Catalogo
+import android.app.Activity
+import android.provider.Settings
+import androidx.compose.ui.graphics.toArgb
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -97,12 +102,45 @@ class ExplorarActivity : ConectaActivity() {
     }
 }
 
-// Centro de cada ciudad con sedes UPN
-private val ciudades = listOf(
-    Triple("Lima", LatLng(-12.06, -77.03), 10.5f),
-    Triple("Trujillo", LatLng(-8.095, -79.032), 13f),
-    Triple("Cajamarca", LatLng(-7.155, -78.512), 13f)
-)
+/**
+ * Ciudades donde la universidad del usuario tiene sedes, con el punto medio de sus campus.
+ * Antes era una lista fija con las ciudades de la UPN; ahora sale de las sedes de la API.
+ */
+private fun ciudadesDe(sedes: List<Sede>): List<Triple<String, LatLng, Float>> =
+    sedes.groupBy { it.ciudad }.map { (ciudad, lista) ->
+        val centro = LatLng(lista.map { it.latitud }.average(), lista.map { it.longitud }.average())
+        Triple(ciudad, centro, if (lista.size > 2) 11f else 13f)
+    }
+
+/** Tono del marcador para que tenga el color de la universidad. */
+private fun tonoMarcador(): Float {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(Amarillo.toArgb(), hsv)
+    return hsv[0]
+}
+
+/** Estado del permiso de ubicación, para mostrar el mensaje correcto. */
+private enum class PermisoUbicacion { CONCEDIDO, APROXIMADO, SIN_PEDIR, NEGADO_SIEMPRE }
+
+private fun estadoPermiso(context: Context, yaSePidio: Boolean): PermisoUbicacion {
+    val fino = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val aproximado = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val actividad = context as? Activity
+    return when {
+        fino -> PermisoUbicacion.CONCEDIDO
+        aproximado -> PermisoUbicacion.APROXIMADO
+        // Si ya se pidió y Android no deja volver a preguntar, solo queda ir a Ajustes
+        yaSePidio && actividad != null &&
+            !actividad.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION) -> PermisoUbicacion.NEGADO_SIEMPRE
+        else -> PermisoUbicacion.SIN_PEDIR
+    }
+}
+
+private fun abrirAjustesDeLaApp(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    )
+}
 
 /** Revisa si en el Manifest se configuró la API key de Google Maps. */
 private fun tieneApiKeyMaps(context: Context): Boolean = try {
@@ -158,16 +196,31 @@ fun PantallaExplorar() {
     val hayApiKey = remember { tieneApiKeyMaps(context) }
 
     var permiso by remember { mutableStateOf(tienePermisoUbicacion(context)) }
+    var yaSePidio by remember { mutableStateOf(false) }
+    var estado by remember { mutableStateOf(estadoPermiso(context, false)) }
     var miUbicacion by remember { mutableStateOf(ultimaUbicacion(context)) }
     var busqueda by remember { mutableStateOf("") }
+    val ciudades = ciudadesDe(Catalogo.sedes)
+    val tono = tonoMarcador()
 
+    // Se piden los dos permisos: Android deja que la persona elija ubicación precisa o aproximada
     val pedirPermiso = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { resultado ->
+        yaSePidio = true
         permiso = resultado.values.any { it }
+        estado = estadoPermiso(context, true)
         if (permiso) {
             miUbicacion = ultimaUbicacion(context)
             pedirUbicacionActual(context) { miUbicacion = it }
+        }
+    }
+
+    fun solicitarUbicacion() {
+        if (estado == PermisoUbicacion.NEGADO_SIEMPRE) {
+            abrirAjustesDeLaApp(context)
+        } else {
+            pedirPermiso.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
 
@@ -177,7 +230,8 @@ fun PantallaExplorar() {
     }
 
     val camara = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(ciudades.first().second, ciudades.first().third)
+        val inicio = ciudades.firstOrNull() ?: Triple("Lima", LatLng(-12.06, -77.03), 10.5f)
+        position = CameraPosition.fromLatLngZoom(inicio.second, inicio.third)
     }
 
     fun centrar(destino: LatLng, zoom: Float) {
@@ -185,7 +239,7 @@ fun PantallaExplorar() {
     }
 
     val ubicacion = miUbicacion
-    val sedes = DatosDemo.sedes
+    val sedes = Catalogo.sedes
         .filter {
             it.nombre.sinTildes().contains(busqueda.sinTildes()) ||
                 it.ciudad.sinTildes().contains(busqueda.sinTildes())
@@ -207,7 +261,17 @@ fun PantallaExplorar() {
         ) {
             item {
                 Text("Explorar sedes", style = MaterialTheme.typography.headlineMedium)
-                Text("Ubica los campus UPN y encuentra el más cercano", color = GrisTexto, fontSize = 14.sp)
+                Text(
+                    "Ubica los campus de ${Catalogo.universidad.siglas} y encuentra el más cercano",
+                    color = GrisTexto, fontSize = 14.sp
+                )
+            }
+
+            // Se explica para qué se usa la ubicación antes de pedirla (privacidad)
+            if (estado != PermisoUbicacion.CONCEDIDO) {
+                item {
+                    AvisoUbicacion(estado) { solicitarUbicacion() }
+                }
             }
 
             item {
@@ -241,10 +305,15 @@ fun PantallaExplorar() {
                             properties = MapProperties(isMyLocationEnabled = permiso),
                             uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = permiso)
                         ) {
-                            DatosDemo.sedes.forEach { sede ->
+                            Catalogo.sedes.forEach { sede ->
                                 key(sede.id) {
                                     val estado = remember { MarkerState(position = LatLng(sede.latitud, sede.longitud)) }
-                                    Marker(state = estado, title = "UPN ${sede.nombre}", snippet = sede.direccion)
+                                    Marker(
+                                        state = estado,
+                                        title = sede.titulo,
+                                        snippet = sede.direccion,
+                                        icon = BitmapDescriptorFactory.defaultMarker(tono)
+                                    )
                                 }
                             }
                         }
@@ -275,9 +344,7 @@ fun PantallaExplorar() {
                                         centrar(LatLng(it.latitude, it.longitude), 13f)
                                     }
                                 } else {
-                                    pedirPermiso.launch(
-                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                                    )
+                                    solicitarUbicacion()
                                 }
                             },
                             label = { Text(if (permiso) "Mi ubicación" else "Activar ubicación") },
@@ -302,6 +369,41 @@ fun PantallaExplorar() {
                     onVerMapa = { centrar(LatLng(sede.latitud, sede.longitud), 16f) },
                     onComoLlegar = { abrirComoLlegar(context, sede) }
                 )
+            }
+        }
+    }
+}
+
+/** Explica por qué se pide la ubicación y qué pasa con ella. */
+@Composable
+private fun AvisoUbicacion(estado: PermisoUbicacion, onActivar: () -> Unit) {
+    val (titulo, texto, boton) = when (estado) {
+        PermisoUbicacion.APROXIMADO -> Triple(
+            "Usando tu ubicación aproximada",
+            "Las distancias pueden variar unos cientos de metros. Si quieres más precisión, cámbiala a precisa.",
+            "Cambiar a precisa"
+        )
+        PermisoUbicacion.NEGADO_SIEMPRE -> Triple(
+            "La ubicación está desactivada",
+            "Rechazaste el permiso. Si quieres ver las sedes más cercanas, actívalo desde los ajustes del teléfono.",
+            "Abrir ajustes"
+        )
+        else -> Triple(
+            "¿Qué sede te queda más cerca?",
+            "Usamos tu ubicación solo en esta pantalla para ordenar las sedes por distancia. No la guardamos ni la enviamos al servidor.",
+            "Activar ubicación"
+        )
+    }
+    TarjetaBlanca(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text(titulo, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(texto, color = GrisTexto, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onActivar) {
+                Icon(Icons.Filled.MyLocation, null, tint = Negro, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(boton, color = Negro, fontSize = 13.sp)
             }
         }
     }
@@ -344,7 +446,7 @@ private fun TarjetaUbicacionSede(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("UPN ${sede.nombre}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(sede.titulo, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(sede.direccion, color = GrisTexto, fontSize = 12.sp)
                     Text(sede.ciudad, color = GrisTexto, fontSize = 12.sp)
                 }

@@ -26,6 +26,16 @@ class Ajustes(context: Context, private val correo: String) {
         get() = prefs.getBoolean(clave("aviso_sorteos"), true)
         set(valor) = prefs.edit { putBoolean(clave("aviso_sorteos"), valor) }
 
+    /** Recibir avisos de sorteos y novedades (Firebase Cloud Messaging). */
+    var notificaciones: Boolean
+        get() = prefs.getBoolean(clave("notificaciones"), true)
+        set(valor) = prefs.edit { putBoolean(clave("notificaciones"), valor) }
+
+    /** Ya se le explicó para qué pedimos el permiso de notificaciones (solo se pregunta una vez). */
+    var permisoNotificacionesPedido: Boolean
+        get() = prefs.getBoolean(clave("permiso_notif"), false)
+        set(valor) = prefs.edit { putBoolean(clave("permiso_notif"), valor) }
+
     /** "CORREO" o "MICROSOFT": se muestra en el perfil. */
     var metodoIngreso: String
         get() = prefs.getString(clave("metodo"), METODO_CORREO) ?: METODO_CORREO

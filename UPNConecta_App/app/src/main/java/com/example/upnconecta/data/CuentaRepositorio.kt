@@ -31,4 +31,20 @@ class CuentaRepositorio(private val api: ApiService = RetrofitClient.api) {
 
     suspend fun guardarSede(sedeId: String): Result<UsuarioRespuesta> =
         llamarApi { api.guardarSede(SedeUsuarioRequest(sedeId)) }
+
+    suspend fun aceptarTerminos(): Result<UsuarioRespuesta> =
+        llamarApi { api.aceptarTerminos() }
+
+    /** Sedes de la universidad a la que pertenece el correo (para el registro con contraseña). */
+    suspend fun sedesDe(correo: String): Result<List<Sede>> {
+        val dominio = validarDominio(correo).getOrElse { return Result.failure(it) }
+        return llamarApi { api.sedes(dominio.universidad) }.map { lista ->
+            lista.map {
+                Sede(
+                    it.codigo, it.nombre, it.ciudad, it.direccion,
+                    it.latitud ?: 0.0, it.longitud ?: 0.0, "sede_" + it.codigo, it.universidad
+                )
+            }
+        }
+    }
 }

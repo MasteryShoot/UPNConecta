@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.upnconecta.R
 import com.example.upnconecta.data.Preferencias
+import com.example.upnconecta.sede.ElegirSedeActivity
+import com.example.upnconecta.usuario.TerminosActivity
 import com.example.upnconecta.ui.theme.Amarillo
 import com.example.upnconecta.ui.theme.GrisTexto
 import com.example.upnconecta.ui.theme.Negro
@@ -58,13 +60,17 @@ class SplashActivity : ComponentActivity() {
         }
     }
 
-    /** Si el usuario marcó "Recordarme" entra directo al Home; si no, va al Login. */
+    /**
+     * Si el usuario marcó "Recordarme" entra directo; si no, va al Login.
+     * Una sesión recordada que no aceptó los Términos o no eligió sede retoma ese paso.
+     */
     private fun irSiguientePantalla() {
         val preferencias = Preferencias(this)
-        val destino = if (preferencias.sesionRecordada()) {
-            HomeActivity::class.java
-        } else {
-            LoginActivity::class.java
+        val destino = when {
+            !preferencias.sesionRecordada() -> LoginActivity::class.java
+            !preferencias.terminosAceptados() -> TerminosActivity::class.java
+            !preferencias.tieneSede() -> ElegirSedeActivity::class.java
+            else -> HomeActivity::class.java
         }
         startActivity(Intent(this, destino))
         finish()
@@ -93,11 +99,11 @@ fun PantallaSplash() {
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_logo_escudo),
-                contentDescription = "Logo UPN Conecta",
+                contentDescription = "Logo Campus Conecta",
                 modifier = Modifier.size(96.dp)
             )
             Spacer(Modifier.height(20.dp))
-            Text("UPN Conecta", color = Amarillo, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text("Campus Conecta", color = Amarillo, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text("Tu experiencia universitaria, en un solo lugar", color = GrisTexto, fontSize = 14.sp)
         }

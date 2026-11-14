@@ -1,5 +1,7 @@
 package com.example.upnconecta.sede
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
 import com.example.upnconecta.data.local.HistorialDb
 import com.example.upnconecta.data.Ajustes
 import android.app.Activity
@@ -83,7 +85,7 @@ class CalificarAreaActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val sedeId = intent.getStringExtra(DetalleAreaActivity.EXTRA_SEDE) ?: DatosDemo.sedes.first().id
+        val sedeId = intent.getStringExtra(DetalleAreaActivity.EXTRA_SEDE) ?: Catalogo.sede(null).id
         val areaId = intent.getStringExtra(DetalleAreaActivity.EXTRA_AREA) ?: DatosDemo.areas.first().id
 
         pantallaConecta {
@@ -142,7 +144,7 @@ private fun FormularioCalificacion(
     preferencias: Preferencias
 ) {
     val context = LocalContext.current
-    val sede = DatosDemo.sede(sedeId)
+    val sede = Catalogo.sede(sedeId)
     val area = DatosDemo.area(areaId)
     val editando = existente != null
 
@@ -178,7 +180,7 @@ private fun FormularioCalificacion(
                 } else {
                     historial.guardarEvaluacion(
                         usuario.correo, HistorialDb.TIPO_AREA, "$sedeId|$areaId",
-                        DatosDemo.area(areaId).nombre, "UPN " + DatosDemo.sede(sedeId).nombre,
+                        DatosDemo.area(areaId).nombre, Catalogo.sede(sedeId).titulo,
                         resena.promedio.toFloat()
                     )
                     preferencias.guardarEvaluacionArea(
@@ -245,7 +247,7 @@ private fun FormularioCalificacion(
     ) {
         CabeceraSimple(
             if (editando) "Mi calificación" else "Enviar calificación",
-            "${area.nombre} · UPN ${sede.nombre}"
+            "${area.nombre} · ${sede.titulo}"
         )
 
         Column(
@@ -343,7 +345,7 @@ private fun FormularioCalificacion(
                         Switch(
                             checked = sinReciclaje,
                             onCheckedChange = { sinReciclaje = it },
-                            colors = SwitchDefaults.colors(checkedTrackColor = Amarillo, checkedThumbColor = Negro)
+                            colors = SwitchDefaults.colors(checkedTrackColor = Amarillo, checkedThumbColor = SobreAcento)
                         )
                     }
                 }
@@ -364,7 +366,7 @@ private fun FormularioCalificacion(
                 Row(Modifier.clickable { anonimo = !anonimo }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = anonimo, onCheckedChange = { anonimo = it },
-                        colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = Negro)
+                        colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = SobreAcento)
                     )
                     Text("Publicar mi comentario como anónimo", fontSize = 13.sp)
                 }

@@ -12,6 +12,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import pe.upn.conecta.repository.DominioPermitidoRepository
 
 /** Registro e inicio de sesión contra la API (T2). */
 @SpringBootTest
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.post
 class AuthApiTest {
 
     @Autowired lateinit var mvc: MockMvc
+    @Autowired lateinit var dominios: DominioPermitidoRepository
 
     private val registro = """
         {"nombreCompleto":"Vanessa Bances","correo":"N00366994@upn.pe",
@@ -103,8 +105,19 @@ class AuthApiTest {
         }
         mvc.get("/api/auth/dominio?correo=jose@gmail.com").andExpect { status { isBadRequest() } }
         mvc.get("/api/auth/dominio?correo=sin-arroba").andExpect { status { isBadRequest() } }
-        // Registrada para la siguiente fase, pero todavía sin sedes en la app
-        mvc.get("/api/auth/dominio?correo=u202012345@upc.edu.pe").andExpect { status { isForbidden() } }
+        // Desde la T3 la UPC está habilitada
+        mvc.get("/api/auth/dominio?correo=u202012345@upc.edu.pe").andExpect { status { isOk() } }
+
+        // Si se desactiva un dominio (por ejemplo, mientras se cargan sus sedes) responde 403
+        val ulima = dominios.findById("@aloe.ulima.edu.pe").get()
+        ulima.activo = false
+        dominios.save(ulima)
+        try {
+            mvc.get("/api/auth/dominio?correo=20201234@aloe.ulima.edu.pe").andExpect { status { isForbidden() } }
+        } finally {
+            ulima.activo = true
+            dominios.save(ulima)
+        }
     }
 
     @Test
@@ -127,7 +140,8 @@ class AuthApiTest {
         mvc.get("/api/estado").andExpect {
             status { isOk() }
             jsonPath("$.estado") { value("UP") }
-            jsonPath("$.sedes") { value(8) }
+            // 8 de la UPN, 4 de la UPC, 4 de la UTP y 1 de la Universidad de Lima
+            jsonPath("$.sedes") { value(17) }
         }
         mvc.get("/v3/api-docs").andExpect { status { isOk() } }
     }

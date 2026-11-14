@@ -19,17 +19,22 @@ Las rutas marcadas con 🔒 exigen el encabezado `Authorization: Bearer <token>`
 | POST | `/auth/microsoft` | Ingreso principal, crea la cuenta la primera vez | 200, 400, 401 |
 | POST | `/auth/login` | Ingreso alternativo con contraseña | 200, 400, 401, 404 |
 | POST | `/auth/registro` | Crear cuenta con contraseña | 201, 400, 404, 409 |
-| PUT 🔒 | `/usuarios/me/sede` | Guardar la sede de la cuenta | 200, 401, 404 |
-| GET | `/universidades` | Universidades registradas | 200 |
-| GET | `/sedes` | Sedes | 200 |
+| PUT 🔒 | `/usuarios/me/sede` | Guardar la sede de la cuenta (solo de su universidad) | 200, 400, 401, 404 |
+| PUT 🔒 | `/usuarios/me/terminos` | Registrar que aceptó los Términos y Condiciones | 200, 401 |
+| GET | `/universidades` | Universidades, su color y si ya están habilitadas | 200 |
+| GET | `/sedes?universidad=` | Sedes con ciudad y coordenadas (sin parámetro: todas) | 200 |
+| GET | `/docentes?universidad=` o `?sede=` | Docentes que se pueden evaluar | 200 |
 | GET | `/criterios?area=` | Criterios de un área | 200 |
 | GET | `/resenas?sede=&area=` | Opiniones públicas, sin datos personales | 200 |
-| POST 🔒 | `/resenas` | **Create:** registrar mi evaluación | 201, 400, 401, 404, 409 ya evaluó en el ciclo |
+| POST 🔒 | `/resenas` | **Create:** registrar mi evaluación | 201, 400, 401, 403 sede de otra universidad, 404, 409 ya evaluó en el ciclo |
 | GET 🔒 | `/resenas/mia?sede=&area=` | **Read:** mi evaluación | 200, 401, 404 |
 | PUT 🔒 | `/resenas/{id}` | **Update:** editar mi evaluación | 200, 400, 401, 403, 404, 409 |
 | DELETE 🔒 | `/resenas/{id}` | **Delete:** eliminar mi evaluación | 200, 401, 403, 404 |
 
 Valores de `area`: `infraestructura`, `limpieza`, `gestion`, `sostenibilidad`.
+
+Universidades habilitadas desde la T3: `UPN` (`@upn.pe`, `@upn.edu.pe`), `UPC` (`@upc.edu.pe`),
+`UTP` (`@utp.edu.pe`) y `ULIMA` (`@aloe.ulima.edu.pe`). Cada persona solo ve y califica las sedes de la suya.
 
 ## Ejemplos
 
@@ -60,8 +65,30 @@ Valores de `area`: `infraestructura`, `limpieza`, `gestion`, `sostenibilidad`.
   "sedeCodigo": "los_olivos",
   "universidad": "UPN",
   "proveedor": "CORREO",
+  "nombreUniversidad": "Universidad Privada del Norte",
+  "colorUniversidad": "#FFD100",
+  "terminosAceptados": true,
   "token": "eyJhbGciOiJIUzI1NiIs..."
 }
+```
+
+### Sedes de una universidad
+
+`GET /sedes?universidad=UTP`
+
+```json
+[
+  {
+    "idSede": 14,
+    "codigo": "utp_lima_norte",
+    "nombre": "Lima Norte",
+    "direccion": "Av. Alfredo Mendiola 6377, Los Olivos",
+    "universidad": "UTP",
+    "ciudad": "Lima",
+    "latitud": -11.9529,
+    "longitud": -77.07056
+  }
+]
 ```
 
 ### Registrar una evaluación
@@ -116,5 +143,7 @@ Respuesta 201:
 | `data/remote/RetrofitClient.kt` | Instancia única, agrega el token y maneja la sesión vencida |
 | `data/remote/LlamadaApi.kt` | Convierte cualquier falla de red o HTTP en un mensaje para el usuario |
 | `data/remote/Conectividad.kt` | Detecta si el teléfono tiene internet |
+| `data/Catalogo.kt` | Sedes y docentes de la universidad del usuario (API + copia en SQLite) |
+| `data/remote/Notificaciones.kt` | Firebase Cloud Messaging: temas por universidad y sede |
 | `data/ResenaRepositorio.kt` | Repositorio: lo único que el ViewModel conoce de la red |
 | `sede/CalificarAreaViewModel.kt` | Estados de la pantalla: Cargando, Listo y Error |

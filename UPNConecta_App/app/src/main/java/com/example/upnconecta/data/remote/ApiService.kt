@@ -26,6 +26,20 @@ interface ApiService {
     @PUT("usuarios/me/sede")
     suspend fun guardarSede(@Body datos: SedeUsuarioRequest): UsuarioRespuesta
 
+    /** Privacidad: guarda que la persona aceptó los Términos y Condiciones. */
+    @PUT("usuarios/me/terminos")
+    suspend fun aceptarTerminos(): UsuarioRespuesta
+
+    // Catálogo por universidad (T3)
+    @GET("universidades")
+    suspend fun universidades(): List<UniversidadApi>
+
+    @GET("sedes")
+    suspend fun sedes(@Query("universidad") universidad: String): List<SedeApi>
+
+    @GET("docentes")
+    suspend fun docentes(@Query("universidad") universidad: String): List<DocenteApi>
+
 
     // Cuentas: registro e inicio de sesión
     @POST("auth/registro")

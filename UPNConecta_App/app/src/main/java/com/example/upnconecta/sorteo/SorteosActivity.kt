@@ -1,5 +1,7 @@
 package com.example.upnconecta.sorteo
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
 import android.os.Bundle
 import androidx.compose.runtime.key
 import android.widget.Toast
@@ -87,7 +89,7 @@ fun PantallaSorteos(refresco: Int) {
     val context = LocalContext.current
     val preferencias = remember { Preferencias(context) }
     val usuario = preferencias.usuarioActual()
-    val sedeId = usuario?.sedeId ?: DatosDemo.sedes.first().id
+    val sedeId = usuario?.sedeId ?: Catalogo.sede(null).id
     val total = DatosDemo.areas.size
     val boletos = preferencias.areasEvaluadas(sedeId)
 
@@ -164,7 +166,7 @@ fun PantallaSorteos(refresco: Int) {
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.CardGiftcard, null, tint = Negro)
+                    Icon(Icons.Filled.CardGiftcard, null, tint = SobreAcento)
                     Spacer(Modifier.width(10.dp))
                     Text(
                         "¡Mientras más áreas de tu campus califiques, más opciones tienes de ganar!",

@@ -1,5 +1,7 @@
 package com.example.upnconecta.profesor
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
 import com.example.upnconecta.data.local.HistorialDb
 import android.app.Activity
 import android.os.Bundle
@@ -70,7 +72,7 @@ class EvaluacionProfesorActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val codigo = intent.getStringExtra(EXTRA_DOCENTE)
-        val docente = DatosDemo.docente(codigo)
+        val docente = Catalogo.docente(codigo)
 
         // Validación de rol también aquí (HU1.02: intento de acceso directo)
         if (docente == null || Preferencias(this).usuarioActual()?.rol != Roles.ALUMNO) {
@@ -95,7 +97,7 @@ private val criteriosDocente = listOf("Metodología", "Puntualidad", "Dominio de
 fun PantallaEvaluacionProfesor(codigo: String) {
     val context = LocalContext.current
     val preferencias = remember { Preferencias(context) }
-    val docente = DatosDemo.docente(codigo) ?: return
+    val docente = Catalogo.docente(codigo) ?: return
 
     // HU3.02 - Escenario: intento de doble calificación
     if (preferencias.yaEvaluoDocente(codigo)) {
@@ -168,7 +170,7 @@ fun PantallaEvaluacionProfesor(codigo: String) {
                 Column {
                     Text(docente.nombre, color = Blanco, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(docente.curso, color = Amarillo, fontSize = 13.sp)
-                    Text("${docente.facultad} · UPN ${DatosDemo.sede(docente.sedeId).nombre}", color = GrisClaro, fontSize = 12.sp)
+                    Text("${docente.facultad} · ${Catalogo.sede(docente.sedeId).titulo}", color = GrisClaro, fontSize = 12.sp)
                 }
             }
 
@@ -207,7 +209,7 @@ fun PantallaEvaluacionProfesor(codigo: String) {
             Row(Modifier.clickable { anonimo = !anonimo }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = anonimo, onCheckedChange = { anonimo = it },
-                    colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = Negro)
+                    colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = SobreAcento)
                 )
                 Text("Mantener mi comentario anónimo", fontSize = 14.sp)
             }

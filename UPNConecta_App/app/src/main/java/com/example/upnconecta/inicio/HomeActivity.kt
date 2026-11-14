@@ -1,5 +1,16 @@
 package com.example.upnconecta.inicio
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import com.example.upnconecta.data.Ajustes
+import com.example.upnconecta.data.remote.Notificaciones
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.key
@@ -115,8 +126,59 @@ fun PantallaHome(refresco: Int) {
     val context = LocalContext.current
     val preferencias = remember { Preferencias(context) }
     val usuario = preferencias.usuarioActual() ?: return
-    val sede = DatosDemo.sede(usuario.sedeId)
+    val sede = Catalogo.sede(usuario.sedeId)
     var filtro by remember { mutableStateOf(Filtro.TODAS) }
+    val ajustes = remember { Ajustes(context, usuario.correo) }
+    var explicarAvisos by remember { mutableStateOf(false) }
+
+    // Permiso de notificaciones (Android 13+). Se pide después de explicar para qué sirve.
+    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        ajustes.notificaciones = concedido
+        Notificaciones.actualizarTemas(context, Catalogo.universidad.siglas, sede.id, concedido)
+    }
+
+    LaunchedEffect(Unit) {
+        // Si hay internet se refrescan las sedes; si no, se sigue con la copia de SQLite
+        Catalogo.actualizarSiHaceFalta()
+        if (Notificaciones.disponible && !ajustes.permisoNotificacionesPedido && !Notificaciones.tienePermiso(context)) {
+            explicarAvisos = true
+        } else {
+            val activas = ajustes.notificaciones && Notificaciones.tienePermiso(context)
+            Notificaciones.actualizarTemas(context, Catalogo.universidad.siglas, sede.id, activas)
+        }
+    }
+
+    if (explicarAvisos) {
+        AlertDialog(
+            onDismissRequest = { },
+            containerColor = Blanco,
+            title = { Text("¿Te avisamos de los sorteos?") },
+            text = {
+                Text(
+                    "Te enviaremos notificaciones cuando haya sorteos o novedades en ${sede.titulo}. " +
+                        "Puedes desactivarlas cuando quieras desde tu Perfil."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ajustes.permisoNotificacionesPedido = true
+                    explicarAvisos = false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pedirPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        Notificaciones.actualizarTemas(context, Catalogo.universidad.siglas, sede.id, true)
+                    }
+                }) { Text("Sí, avisarme", color = Negro, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    ajustes.permisoNotificacionesPedido = true
+                    ajustes.notificaciones = false
+                    explicarAvisos = false
+                }) { Text("Ahora no", color = GrisTexto) }
+            }
+        )
+    }
 
     // Se recalcula cada vez que cambia "refresco" (al volver de otra pantalla)
     val resumenes = DatosDemo.areas.associate { it.id to preferencias.resumenArea(sede.id, it.id) }
@@ -170,7 +232,7 @@ fun PantallaHome(refresco: Int) {
                     ) {
                         Icon(Icons.Filled.LocationOn, null, tint = Negro)
                         Spacer(Modifier.width(6.dp))
-                        Text("UPN ${sede.nombre}", style = MaterialTheme.typography.titleLarge)
+                        Text("${sede.titulo}", style = MaterialTheme.typography.titleLarge)
                         Icon(Icons.Filled.KeyboardArrowDown, "Cambiar sede", tint = GrisTexto)
                     }
                     IconButton(
@@ -201,7 +263,7 @@ fun PantallaHome(refresco: Int) {
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Blanco,
                                 selectedContainerColor = Amarillo,
-                                selectedLabelColor = Negro
+                                selectedLabelColor = SobreAcento
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true, selected = filtro == opcion,
@@ -323,7 +385,7 @@ private fun TarjetaDestacada(sede: Sede, area: Area, resumen: ResumenArea, onCli
                     .background(Amarillo),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(iconoArea(area.id), null, tint = Negro, modifier = Modifier.size(20.dp))
+                Icon(iconoArea(area.id), null, tint = SobreAcento, modifier = Modifier.size(20.dp))
             }
         }
         Column(Modifier.padding(12.dp)) {

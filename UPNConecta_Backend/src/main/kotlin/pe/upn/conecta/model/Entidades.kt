@@ -29,7 +29,10 @@ class Universidad(
     var nombre: String = "",
     var siglas: String = "",
     @Column(name = "dominio_correo")
-    var dominioCorreo: String = ""
+    var dominioCorreo: String = "",
+    // Color con el que la app se pinta para los usuarios de esta universidad
+    @Column(name = "color_acento")
+    var colorAcento: String = "#FFD100"
 )
 
 /** Dominios de correo con los que se puede ingresar (una universidad puede tener varios). */
@@ -55,7 +58,23 @@ class Sede(
     var idUniversidad: Int = 0,
     var codigo: String = "",
     var nombre: String = "",
-    var direccion: String = ""
+    var direccion: String = "",
+    var ciudad: String = "Lima",
+    var latitud: Double? = null,
+    var longitud: Double? = null
+)
+
+/** Docente que los alumnos pueden evaluar. Hoy son datos de ejemplo cargados en la V5. */
+@Entity
+@Table(name = "docente")
+class Docente(
+    @Id
+    var codigo: String = "",
+    var nombre: String = "",
+    var curso: String = "",
+    var facultad: String = "",
+    @Column(name = "sede_codigo")
+    var sedeCodigo: String = ""
 )
 
 @Entity
@@ -76,7 +95,10 @@ class Usuario(
     @Column(name = "sede_codigo")
     var sedeCodigo: String? = null,
     // CORREO = registro con contraseña, MICROSOFT = inicio con la cuenta institucional
-    var proveedor: String = "CORREO"
+    var proveedor: String = "CORREO",
+    // null mientras la persona no acepte los Términos y Condiciones
+    @Column(name = "terminos_aceptados")
+    var terminosAceptados: LocalDateTime? = null
 )
 
 @Entity

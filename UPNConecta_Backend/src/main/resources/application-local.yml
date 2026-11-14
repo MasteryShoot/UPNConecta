@@ -1,0 +1,11 @@
+# Perfil para probar el backend en la PC sin instalar PostgreSQL:
+#   gradlew bootRun --args="--spring.profiles.active=local"
+# Usa una base H2 en memoria (se borra al detener el servidor) con las mismas migraciones.
+spring:
+  datasource:
+    url: jdbc:h2:mem:upnconecta;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+
+app:
+  jwt-secret: clave-solo-para-probar-en-la-pc-0123456789

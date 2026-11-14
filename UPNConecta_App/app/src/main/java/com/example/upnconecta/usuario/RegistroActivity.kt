@@ -1,5 +1,9 @@
 package com.example.upnconecta.usuario
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import androidx.compose.runtime.LaunchedEffect
+import com.example.upnconecta.data.Sede
+import kotlinx.coroutines.delay
 import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
@@ -92,11 +96,24 @@ fun PantallaRegistro() {
 
     val rolDetectado = Roles.rolDeCorreo(correo)
 
+    // Las sedes dependen de la universidad del correo: se piden a la API cuando se termina de escribir
+    var sedesUniversidad by remember { mutableStateOf<List<Sede>>(emptyList()) }
+    val dominio = correo.substringAfter("@", "").trim().lowercase()
+    LaunchedEffect(dominio) {
+        sedesUniversidad = emptyList()
+        if (!dominio.contains(".")) return@LaunchedEffect
+        delay(600)
+        repositorio.sedesDe(correo).onSuccess { lista ->
+            sedesUniversidad = lista
+            if (lista.none { it.id == sedeId }) sedeId = ""
+        }
+    }
+
     fun registrar() {
         error = when {
             nombre.isBlank() || correo.isBlank() || sedeId.isEmpty() ||
                 contrasena.isEmpty() || confirmar.isEmpty() -> "Complete todos los campos"
-            rolDetectado == null -> "Ingrese un correo institucional válido (@upn.pe)"
+            rolDetectado == null -> "Ingrese su correo institucional (por ejemplo, N00123456@upn.pe)"
             contrasena.length < 6 -> "La contraseña debe tener al menos 6 caracteres"
             contrasena != confirmar -> "Las contraseñas no coinciden"
             !aceptaTerminos -> "Debe aceptar los términos y condiciones"
@@ -164,7 +181,7 @@ fun PantallaRegistro() {
         EtiquetaCampo("SEDE (CAMPUS)")
         Box {
             OutlinedTextField(
-                value = if (sedeId.isEmpty()) "" else "UPN " + DatosDemo.sede(sedeId).nombre,
+                value = sedesUniversidad.firstOrNull { it.id == sedeId }?.titulo ?: "",
                 onValueChange = {},
                 readOnly = true,
                 placeholder = { Text("Selecciona tu sede") },
@@ -182,9 +199,12 @@ fun PantallaRegistro() {
                 onDismissRequest = { menuSedes = false },
                 containerColor = Blanco
             ) {
-                DatosDemo.sedes.forEach { sede ->
+                if (sedesUniversidad.isEmpty()) {
+                    DropdownMenuItem(text = { Text("Escribe primero tu correo institucional") }, onClick = { menuSedes = false })
+                }
+                sedesUniversidad.forEach { sede ->
                     DropdownMenuItem(
-                        text = { Text("UPN ${sede.nombre} · ${sede.ciudad}") },
+                        text = { Text("${sede.titulo} · ${sede.ciudad}") },
                         onClick = { sedeId = sede.id; menuSedes = false }
                     )
                 }
@@ -217,7 +237,7 @@ fun PantallaRegistro() {
             Checkbox(
                 checked = aceptaTerminos,
                 onCheckedChange = { aceptaTerminos = it },
-                colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = Negro)
+                colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = SobreAcento)
             )
             Text(
                 "Acepto los ", fontSize = 13.sp, color = GrisTexto,
@@ -260,7 +280,7 @@ fun PantallaRegistro() {
     }
 }
 
-/** Términos y condiciones definidos en la PC 03. */
+/** Términos y condiciones (PC 03), actualizados en la T3 con la Política de Privacidad. */
 @Composable
 fun DialogoTerminos(onAceptar: () -> Unit, onCerrar: () -> Unit) {
     AlertDialog(
@@ -269,14 +289,7 @@ fun DialogoTerminos(onAceptar: () -> Unit, onCerrar: () -> Unit) {
         title = { Text("Términos y condiciones") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val puntos = listOf(
-                    "Usarás UPN Conecta de forma respetuosa y responsable. Tus evaluaciones deben basarse en experiencias reales dentro de la universidad.",
-                    "No se permite contenido ofensivo, información falsa ni datos personales de terceros. Las publicaciones que incumplan estas reglas podrán ser ocultadas o eliminadas.",
-                    "Puedes comentar de forma anónima; tu identidad no será visible, pero quedará registrada internamente para fines de moderación.",
-                    "No intentarás acceder a módulos restringidos, usar cuentas ajenas ni manipular los resultados.",
-                    "Tus datos solo se usan para los fines de la app (Ley N.° 29733 de Protección de Datos Personales). No se usarán para publicidad sin tu consentimiento.",
-                    "Si incumples las normas de forma repetida, tu cuenta podrá ser suspendida hasta por 7 días."
-                )
+                val puntos = TextosPrivacidad.reglasDeUso + TextosPrivacidad.privacidad
                 puntos.forEachIndexed { i, punto ->
                     Text("${i + 1}. $punto", fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
                 }

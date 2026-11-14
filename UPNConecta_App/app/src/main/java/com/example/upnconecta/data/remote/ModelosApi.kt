@@ -78,7 +78,39 @@ data class UsuarioRespuesta(
     val sedeCodigo: String?,
     val universidad: String,
     val proveedor: String,
+    val nombreUniversidad: String = "",
+    val colorUniversidad: String = "#FFD100",
+    // false: hay que mostrar los Términos y Condiciones antes de entrar
+    val terminosAceptados: Boolean = false,
     val token: String? = null
+)
+
+data class SedeApi(
+    val idSede: Int,
+    val codigo: String,
+    val nombre: String,
+    val direccion: String,
+    val universidad: String,
+    val ciudad: String,
+    val latitud: Double?,
+    val longitud: Double?
+)
+
+data class DocenteApi(
+    val codigo: String,
+    val nombre: String,
+    val curso: String,
+    val facultad: String,
+    val sedeCodigo: String
+)
+
+data class UniversidadApi(
+    val idUniversidad: Int,
+    val nombre: String,
+    val siglas: String,
+    val dominioCorreo: String,
+    val colorAcento: String,
+    val habilitada: Boolean
 )
 
 data class DominioApi(

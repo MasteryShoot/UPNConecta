@@ -2,12 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Internet para cargar el mapa y ubicación para mostrar las sedes cercanas -->
+    <!-- Permisos que usa la app (se explican en los Términos y Condiciones) -->
+    <!-- Internet: API en Render, mapa y notificaciones -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Para avisar cuando el teléfono se queda sin conexión -->
+    <!-- Avisar cuando el teléfono se queda sin conexión -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Ubicación aproximada o precisa: mostrar en el mapa las sedes más cercanas -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Android 13+: mostrar los avisos de sorteos y novedades (Firebase Cloud Messaging) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".UpnConectaApp"
@@ -49,6 +53,11 @@
                 <data android:scheme="upnconecta" android:host="auth" />
             </intent-filter>
         </activity>
+
+        <!-- Términos y Condiciones: se muestran la primera vez que la persona entra -->
+        <activity
+            android:name=".usuario.TerminosActivity"
+            android:exported="false" />
 
         <activity
             android:name=".usuario.RegistroActivity"
@@ -97,5 +106,21 @@
         <activity
             android:name=".usuario.PerfilActivity"
             android:exported="false" />
+
+        <!-- Recibe los avisos de Firebase Cloud Messaging -->
+        <service
+            android:name=".data.remote.AvisosService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="novedades" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_logo_escudo" />
     </application>
 </manifest>

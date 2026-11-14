@@ -39,6 +39,10 @@ class ResenaService(
             ?: throw ApiException(HttpStatus.UNAUTHORIZED, "Tu sesión no es válida. Vuelve a iniciar sesión.")
         val sede = sedeRepository.findByCodigo(request.codigoSede)
             ?: throw ApiException(HttpStatus.NOT_FOUND, "La sede indicada no existe")
+        // Un alumno de la UTP no puede calificar una sede de la UPC
+        if (sede.idUniversidad != usuario.idUniversidad) {
+            throw ApiException(HttpStatus.FORBIDDEN, "Solo puedes calificar las sedes de tu universidad")
+        }
         val criterios = validarCriterios(request)
         validarComentario(request.comentario)
 

@@ -1,5 +1,12 @@
 package com.example.upnconecta.usuario
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.upnconecta.data.remote.Notificaciones
+import com.example.upnconecta.data.Catalogo
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Switch
 import com.example.upnconecta.data.local.HistorialDb
@@ -98,12 +105,21 @@ fun PantallaPerfil(refresco: Int) {
     val ajustes = remember { Ajustes(context, usuario.correo) }
     var anonimoPorDefecto by remember { mutableStateOf(ajustes.anonimoPorDefecto) }
     var avisoSorteos by remember { mutableStateOf(ajustes.avisoSorteos) }
+    var notificaciones by remember {
+        mutableStateOf(ajustes.notificaciones && Notificaciones.tienePermiso(context))
+    }
+    // Si el permiso está negado, el interruptor lleva a los ajustes del teléfono
+    val pedirPermisoAvisos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        notificaciones = concedido
+        ajustes.notificaciones = concedido
+        Notificaciones.actualizarTemas(context, Catalogo.universidad.siglas, preferencias.sedeActual(), concedido)
+    }
 
     // El historial sale de SQLite, así se ve aunque no haya conexión
     val evaluaciones = remember(refresco) { HistorialDb(context).historial(usuario.correo) }
     val comentarios = preferencias.totalComentariosUsuario()
     val sorteos = preferencias.totalSorteosInscritos()
-    val evaluoSostenibilidad = DatosDemo.sedes.any { preferencias.yaEvaluoArea(it.id, "sostenibilidad") }
+    val evaluoSostenibilidad = Catalogo.sedes.any { preferencias.yaEvaluoArea(it.id, "sostenibilidad") }
 
     val insignias = listOf(
         Insignia("🌟", "Primera evaluación", "Tu primer aporte", evaluaciones.isNotEmpty()),
@@ -167,7 +183,7 @@ fun PantallaPerfil(refresco: Int) {
                             Text(usuario.nombre, color = Blanco, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 (if (usuario.rol == Roles.ALUMNO) "Código ${usuario.codigo} · " else "") +
-                                    "Sede ${DatosDemo.sede(usuario.sedeId).nombre}",
+                                    "Sede ${Catalogo.sede(usuario.sedeId).nombre}",
                                 color = GrisClaro, fontSize = 12.sp
                             )
                             Spacer(Modifier.height(4.dp))
@@ -224,6 +240,21 @@ fun PantallaPerfil(refresco: Int) {
                         FilaAjuste("Publicar como anónimo por defecto", anonimoPorDefecto) {
                             anonimoPorDefecto = it
                             ajustes.anonimoPorDefecto = it
+                        }
+                        if (Notificaciones.disponible) {
+                            FilaAjuste("Recibir notificaciones de sorteos y novedades", notificaciones) { activar ->
+                                if (activar && !Notificaciones.tienePermiso(context) &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ) {
+                                    pedirPermisoAvisos.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    notificaciones = activar
+                                    ajustes.notificaciones = activar
+                                    Notificaciones.actualizarTemas(
+                                        context, Catalogo.universidad.siglas, preferencias.sedeActual(), activar
+                                    )
+                                }
+                            }
                         }
                         FilaAjuste("Mostrar aviso de sorteos en el inicio", avisoSorteos) {
                             avisoSorteos = it
@@ -341,7 +372,7 @@ private fun FilaAjuste(texto: String, activo: Boolean, alCambiar: (Boolean) -> U
         Text(texto, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Switch(
             checked = activo, onCheckedChange = alCambiar,
-            colors = SwitchDefaults.colors(checkedThumbColor = Negro, checkedTrackColor = Amarillo)
+            colors = SwitchDefaults.colors(checkedThumbColor = SobreAcento, checkedTrackColor = Amarillo)
         )
     }
 }

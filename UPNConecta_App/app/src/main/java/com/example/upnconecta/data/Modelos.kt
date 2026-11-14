@@ -1,6 +1,9 @@
 package com.example.upnconecta.data
 
-/** Sede (campus) de la universidad. [imagen] es el nombre del drawable con su foto. */
+/**
+ * Sede (campus) de una universidad. [imagen] es el nombre del drawable con su foto;
+ * las sedes que todavía no tienen foto muestran un recuadro con el color de su universidad.
+ */
 data class Sede(
     val id: String,
     val nombre: String,
@@ -8,8 +11,29 @@ data class Sede(
     val direccion: String,
     val latitud: Double,
     val longitud: Double,
-    val imagen: String
-)
+    val imagen: String,
+    val universidad: String = "UPN"
+) {
+    /** Nombre como se muestra en pantalla: "UPN Los Olivos", "UTP Lima Norte"... */
+    val titulo: String
+        get() = "$universidad $nombre"
+}
+
+/** Universidad del usuario. El color se usa como acento en toda la app. */
+data class Universidad(
+    val siglas: String,
+    val nombre: String,
+    val color: Long
+) {
+    companion object {
+        // Mientras nadie inicia sesión la app usa el amarillo de Campus Conecta
+        val PREDETERMINADA = Universidad("UPN", "Universidad Privada del Norte", 0xFFFFD100)
+
+        /** "#E30613" -> 0xFFE30613 */
+        fun colorDeTexto(hex: String?): Long =
+            hex?.removePrefix("#")?.toLongOrNull(16)?.let { 0xFF000000 or it } ?: PREDETERMINADA.color
+    }
+}
 
 /**
  * Área evaluable de una sede (HU2.02 - HU2.04 y HU5.01).
@@ -84,21 +108,24 @@ data class Usuario(
 object Roles {
     const val ALUMNO = "Alumno"
     const val DOCENTE = "Docente"
-    // Solo sirve para mostrar el rol en pantalla: quien decide si se puede ingresar es el backend
-    private val dominios = listOf("@upn.pe", "@upn.edu.pe")
 
-    // Los alumnos usan su código como correo: N00329320@upn.pe
-    private val codigoAlumno = Regex("^[nN]\\d{8}$")
+    // Los alumnos usan su código como correo. Es la misma regla que aplica el backend:
+    // UPN N00329320 | UPC u202312345 | UTP U20231234 | Universidad de Lima 20231234
+    private val codigosAlumno = listOf(
+        Regex("^N\\d{8}$"),
+        Regex("^U\\d{6,}$"),
+        Regex("^\\d{8}$")
+    )
 
     /**
-     * RN01 y RN02: solo se aceptan correos de la UPN y el rol se asigna según el correo.
-     * Devuelve null si el correo no es institucional.
+     * RN02: el rol se deduce del correo. Solo sirve para mostrarlo en pantalla;
+     * quien decide si el dominio es institucional es el backend (RN01).
+     * Devuelve null si ni siquiera parece un correo.
      */
     fun rolDeCorreo(correo: String): String? {
         val limpio = correo.trim()
-        if (dominios.none { limpio.endsWith(it, ignoreCase = true) }) return null
-        val usuario = limpio.substringBefore("@")
-        if (usuario.isBlank()) return null
-        return if (codigoAlumno.matches(usuario)) ALUMNO else DOCENTE
+        val usuario = limpio.substringBefore("@", "")
+        if (usuario.isBlank() || !limpio.substringAfter("@").contains(".")) return null
+        return if (codigosAlumno.any { it.matches(usuario.uppercase()) }) ALUMNO else DOCENTE
     }
 }

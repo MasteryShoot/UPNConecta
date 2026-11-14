@@ -25,10 +25,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import android.graphics.Color as ColorAndroid
 
-// La app usa siempre el tema claro amarillo/negro del prototipo
-private val EsquemaConecta = lightColorScheme(
+// Tema claro del prototipo; el acento cambia según la universidad del usuario
+private fun esquemaConecta() = lightColorScheme(
     primary = Amarillo,
-    onPrimary = Negro,
+    onPrimary = SobreAcento,
     secondary = Negro,
     onSecondary = Blanco,
     background = Fondo,
@@ -44,7 +44,7 @@ private val EsquemaConecta = lightColorScheme(
 @Composable
 fun UPNConectaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = EsquemaConecta,
+        colorScheme = esquemaConecta(),
         typography = Typography,
         content = content
     )

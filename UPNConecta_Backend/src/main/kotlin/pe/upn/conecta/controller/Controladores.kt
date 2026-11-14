@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import pe.upn.conecta.config.AutenticacionInterceptor.Companion.USUARIO
 import pe.upn.conecta.dto.CriterioResponse
+import pe.upn.conecta.dto.DocenteResponse
 import pe.upn.conecta.dto.DominioResponse
 import pe.upn.conecta.dto.LoginRequest
 import pe.upn.conecta.dto.MicrosoftLoginRequest
@@ -31,6 +32,8 @@ import pe.upn.conecta.dto.ResenaRequest
 import pe.upn.conecta.dto.ResenaResponse
 import pe.upn.conecta.dto.SedeResponse
 import pe.upn.conecta.repository.CriterioRepository
+import pe.upn.conecta.repository.DocenteRepository
+import pe.upn.conecta.repository.DominioPermitidoRepository
 import pe.upn.conecta.repository.SedeRepository
 import pe.upn.conecta.repository.UniversidadRepository
 import pe.upn.conecta.service.AuthService
@@ -42,18 +45,59 @@ import pe.upn.conecta.service.ResenaService
 class CatalogoController(
     private val sedeRepository: SedeRepository,
     private val criterioRepository: CriterioRepository,
-    private val universidadRepository: UniversidadRepository
+    private val universidadRepository: UniversidadRepository,
+    private val dominioRepository: DominioPermitidoRepository,
+    private val docenteRepository: DocenteRepository
 ) {
 
     @GetMapping("/universidades")
-    fun universidades(): List<UniversidadResponse> =
-        universidadRepository.findAll().map {
-            UniversidadResponse(it.idUniversidad!!, it.nombre, it.siglas, it.dominioCorreo)
+    @Operation(summary = "Universidades registradas y si ya se puede ingresar con su correo")
+    fun universidades(): List<UniversidadResponse> {
+        val habilitadas = dominioRepository.findAll().filter { it.activo }.map { it.idUniversidad }.toSet()
+        return universidadRepository.findAll().map {
+            UniversidadResponse(
+                it.idUniversidad!!, it.nombre, it.siglas, it.dominioCorreo,
+                it.colorAcento, it.idUniversidad in habilitadas
+            )
         }
+    }
 
+    // Sin el parámetro se devuelven todas (así funcionaba en la T2)
     @GetMapping("/sedes")
-    fun sedes(): List<SedeResponse> =
-        sedeRepository.findAll().map { SedeResponse(it.idSede!!, it.codigo, it.nombre, it.direccion) }
+    @Operation(summary = "Sedes con su ubicación; ?universidad=UPC filtra por universidad")
+    fun sedes(@RequestParam(required = false) universidad: String?): List<SedeResponse> {
+        val universidades = universidadRepository.findAll().associateBy { it.idUniversidad }
+        val sedes = if (universidad.isNullOrBlank()) {
+            sedeRepository.findAll().sortedBy { it.idSede }
+        } else {
+            val elegida = universidadRepository.findBySiglasIgnoreCase(universidad.trim()) ?: return emptyList()
+            sedeRepository.findByIdUniversidadOrderByIdSede(elegida.idUniversidad!!)
+        }
+        return sedes.map {
+            SedeResponse(
+                it.idSede!!, it.codigo, it.nombre, it.direccion,
+                universidades[it.idUniversidad]?.siglas ?: "", it.ciudad, it.latitud, it.longitud
+            )
+        }
+    }
+
+    @GetMapping("/docentes")
+    @Operation(summary = "Docentes de una sede (?sede=) o de toda una universidad (?universidad=)")
+    fun docentes(
+        @RequestParam(required = false) sede: String?,
+        @RequestParam(required = false) universidad: String?
+    ): List<DocenteResponse> {
+        val docentes = when {
+            !sede.isNullOrBlank() -> docenteRepository.findBySedeCodigoOrderByNombre(sede)
+            !universidad.isNullOrBlank() -> {
+                val elegida = universidadRepository.findBySiglasIgnoreCase(universidad.trim()) ?: return emptyList()
+                val sedes = sedeRepository.findByIdUniversidadOrderByIdSede(elegida.idUniversidad!!).map { it.codigo }
+                docenteRepository.findBySedeCodigoInOrderByNombre(sedes)
+            }
+            else -> docenteRepository.findAll().sortedBy { it.nombre }
+        }
+        return docentes.map { DocenteResponse(it.codigo, it.nombre, it.curso, it.facultad, it.sedeCodigo) }
+    }
 
     @GetMapping("/criterios")
     fun criterios(@RequestParam area: String): List<CriterioResponse> =
@@ -142,4 +186,11 @@ class AuthController(private val authService: AuthService) {
         @Valid @RequestBody request: SedeUsuarioRequest,
         @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
     ): UsuarioResponse = authService.cambiarSede(usuario, request.sedeCodigo)
+
+    @PutMapping("/usuarios/me/terminos")
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "Registra que la persona aceptó los Términos y Condiciones")
+    fun aceptarTerminos(
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): UsuarioResponse = authService.aceptarTerminos(usuario)
 }

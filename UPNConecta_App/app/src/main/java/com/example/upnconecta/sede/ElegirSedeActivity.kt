@@ -1,5 +1,13 @@
 package com.example.upnconecta.sede
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.CircularProgressIndicator
+import com.example.upnconecta.ui.theme.Rojo
+import com.example.upnconecta.ui.componentes.AvisoServidorLento
+import com.example.upnconecta.data.Catalogo
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -80,14 +88,22 @@ fun indiceSede(preferencias: Preferencias, sedeId: String): Float {
 fun PantallaElegirSede() {
     val context = LocalContext.current
     val preferencias = remember { Preferencias(context) }
-    val sedeActual = preferencias.sedeActual()
+    val sedeActual = preferencias.usuarioActual()?.sedeId
+    var cargando by remember { mutableStateOf(Catalogo.sedes.isEmpty()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    // Se piden las sedes de la universidad a la API; mientras tanto se ve la copia guardada
+    LaunchedEffect(Catalogo.universidad.siglas) {
+        Catalogo.actualizar().onFailure { if (Catalogo.sedes.isEmpty()) error = it.message }
+        cargando = false
+    }
 
     fun elegir(sede: Sede) {
         // HU2.01: la sede elegida queda guardada en SharedPreferences
         preferencias.guardarSede(sede.id)
         // Y también en la cuenta del backend; si no hay internet queda la copia local
         RetrofitClient.alcance.launch { CuentaRepositorio().guardarSede(sede.id) }
-        Toast.makeText(context, "Sede seleccionada: UPN ${sede.nombre}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Sede seleccionada: ${sede.titulo}", Toast.LENGTH_SHORT).show()
         val intent = Intent(context, HomeActivity::class.java)
         intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         context.startActivity(intent)
@@ -107,10 +123,21 @@ fun PantallaElegirSede() {
         item(span = { GridItemSpan(2) }) {
             Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
                 Text("Elige tu sede", style = MaterialTheme.typography.headlineMedium)
-                Text("Selecciona el campus para calificar sus áreas", color = GrisTexto, fontSize = 14.sp)
+                Text(
+                    "${Catalogo.universidad.nombre}: selecciona el campus para calificar sus áreas",
+                    color = GrisTexto, fontSize = 14.sp
+                )
             }
         }
-        items(DatosDemo.sedes) { sede ->
+        if (cargando && Catalogo.sedes.isEmpty()) {
+            item(span = { GridItemSpan(2) }) { PantallaCargandoSedes() }
+        }
+        error?.let { mensaje ->
+            item(span = { GridItemSpan(2) }) {
+                Text(mensaje, color = Rojo, fontSize = 14.sp, modifier = Modifier.padding(vertical = 24.dp))
+            }
+        }
+        items(Catalogo.sedes) { sede ->
             TarjetaSede(
                 sede = sede,
                 indice = indiceSede(preferencias, sede.id),
@@ -118,6 +145,21 @@ fun PantallaElegirSede() {
                 onClick = { elegir(sede) }
             )
         }
+    }
+}
+
+@Composable
+private fun PantallaCargandoSedes() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        CircularProgressIndicator(color = Amarillo)
+        Spacer(Modifier.height(12.dp))
+        Text("Cargando las sedes de tu universidad...", color = GrisTexto, fontSize = 13.sp)
+        AvisoServidorLento()
     }
 }
 

@@ -1,5 +1,7 @@
 package com.example.upnconecta.sede
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
 import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
@@ -59,7 +61,7 @@ class ComentariosSedeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val sedeId = intent.getStringExtra(DetalleAreaActivity.EXTRA_SEDE) ?: DatosDemo.sedes.first().id
+        val sedeId = intent.getStringExtra(DetalleAreaActivity.EXTRA_SEDE) ?: Catalogo.sede(null).id
         val areaId = intent.getStringExtra(DetalleAreaActivity.EXTRA_AREA) ?: DatosDemo.areas.first().id
 
         pantallaConecta {
@@ -72,7 +74,7 @@ class ComentariosSedeActivity : ComponentActivity() {
 fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
     val context = LocalContext.current
     val preferencias = remember { Preferencias(context) }
-    val sede = DatosDemo.sede(sedeId)
+    val sede = Catalogo.sede(sedeId)
 
     var areaSeleccionada by remember { mutableStateOf(areaInicial) }
     var comentario by remember { mutableStateOf("") }
@@ -112,7 +114,7 @@ fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
             .background(Fondo)
             .imePadding()
     ) {
-        CabeceraSimple("Comentarios y sugerencias", "UPN ${sede.nombre}")
+        CabeceraSimple("Comentarios y sugerencias", "${sede.titulo}")
 
         Column(
             Modifier
@@ -135,8 +137,8 @@ fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Blanco,
                                 selectedContainerColor = Amarillo,
-                                selectedLabelColor = Negro,
-                                selectedLeadingIconColor = Negro
+                                selectedLabelColor = SobreAcento,
+                                selectedLeadingIconColor = SobreAcento
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true, selected = areaSeleccionada == area.id,
@@ -176,7 +178,7 @@ fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
             Row(Modifier.clickable { anonimo = !anonimo }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = anonimo, onCheckedChange = { anonimo = it },
-                    colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = Negro)
+                    colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = SobreAcento)
                 )
                 Column {
                     Text("Mantener mi comentario anónimo", fontSize = 14.sp)

@@ -1,5 +1,7 @@
 package com.example.upnconecta.usuario
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -63,6 +65,7 @@ import com.example.upnconecta.R
 import com.example.upnconecta.data.Ajustes
 import com.example.upnconecta.data.CuentaRepositorio
 import com.example.upnconecta.data.Preferencias
+import com.example.upnconecta.data.Universidad
 import com.example.upnconecta.data.remote.MicrosoftAuth
 import com.example.upnconecta.data.remote.UsuarioRespuesta
 import com.example.upnconecta.sede.ElegirSedeActivity
@@ -115,13 +118,23 @@ fun PantallaLogin(respuestaMicrosoft: Uri? = null, alProcesar: () -> Unit = {}) 
     // El camino normal es Microsoft; la contraseña solo aparece si la persona la pide
     var conContrasena by remember { mutableStateOf(false) }
 
-    // La API ya validó la cuenta: se guarda la copia local y se abre Elegir sede
+    // La API ya validó la cuenta: se guarda la copia local, la app toma el color de su
+    // universidad y sigue a Términos (si aún no los aceptó) o a Elegir sede
     fun entrar(cuenta: UsuarioRespuesta, metodo: String) {
         preferencias.guardarCuenta(cuenta.nombreCompleto, cuenta.correo, cuenta.sedeCodigo)
         preferencias.iniciarSesion(cuenta.correo, recordar, cuenta.token)
+        val universidad = Universidad(
+            cuenta.universidad,
+            cuenta.nombreUniversidad.ifBlank { cuenta.universidad },
+            Universidad.colorDeTexto(cuenta.colorUniversidad)
+        )
+        preferencias.guardarUniversidad(cuenta.correo, universidad)
+        preferencias.marcarTerminos(cuenta.correo, cuenta.terminosAceptados)
+        Catalogo.cambiarUniversidad(context, universidad)
         Ajustes(context, cuenta.correo).metodoIngreso = metodo
         Toast.makeText(context, "Bienvenido(a), ${cuenta.nombreCompleto.substringBefore(" ")}", Toast.LENGTH_SHORT).show()
-        context.abrir(ElegirSedeActivity::class.java) {
+        val destino = if (cuenta.terminosAceptados) ElegirSedeActivity::class.java else TerminosActivity::class.java
+        context.abrir(destino) {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
     }
@@ -200,13 +213,13 @@ fun PantallaLogin(respuestaMicrosoft: Uri? = null, alProcesar: () -> Unit = {}) 
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_logo_escudo),
-                contentDescription = "Logo UPN Conecta",
+                contentDescription = "Logo Campus Conecta",
                 modifier = Modifier.size(64.dp)
             )
             Spacer(Modifier.height(12.dp))
-            Text("UPN Conecta", color = Amarillo, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Campus Conecta", color = Amarillo, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("Ingresa con tus credenciales institucionales", color = GrisClaro, fontSize = 13.sp)
+            Text("Califica tu campus · UPN, UPC, UTP y Universidad de Lima", color = GrisClaro, fontSize = 13.sp)
         }
 
         Column(
@@ -218,7 +231,7 @@ fun PantallaLogin(respuestaMicrosoft: Uri? = null, alProcesar: () -> Unit = {}) 
             OutlinedTextField(
                 value = correo,
                 onValueChange = { correo = it; error = null },
-                placeholder = { Text("Ej. N00123456@upn.pe") },
+                placeholder = { Text("Ej. N00123456@upn.pe o u202312345@upc.edu.pe") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(12.dp),
@@ -263,7 +276,7 @@ fun PantallaLogin(respuestaMicrosoft: Uri? = null, alProcesar: () -> Unit = {}) 
                     Checkbox(
                         checked = recordar,
                         onCheckedChange = { recordar = it },
-                        colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = Negro)
+                        colors = CheckboxDefaults.colors(checkedColor = Amarillo, checkmarkColor = SobreAcento)
                     )
                     Text("Recordarme", fontSize = 13.sp, color = GrisTexto)
                 }

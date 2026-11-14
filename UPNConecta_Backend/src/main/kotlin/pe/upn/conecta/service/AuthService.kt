@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
+import java.time.LocalDateTime
 import pe.upn.conecta.config.ApiException
 import pe.upn.conecta.dto.DominioResponse
 import pe.upn.conecta.dto.LoginRequest
@@ -49,14 +50,14 @@ class AuthService(
     fun registrar(request: RegistroRequest): UsuarioResponse {
         val correo = request.correo.trim().lowercase()
         val universidad = universidadDe(correo)
-        validarSede(request.sedeCodigo)
+        validarSede(request.sedeCodigo, universidad)
 
         // RN03: una sola cuenta por correo
         if (usuarioRepository.findByCorreo(correo) != null) {
             throw ApiException(HttpStatus.CONFLICT, "Ya existe una cuenta con este correo")
         }
 
-        val codigo = correo.substringBefore("@").uppercase()
+        val codigo = codigoLibre(correo)
         val usuario = usuarioRepository.save(
             Usuario(
                 codigo = codigo,
@@ -117,7 +118,7 @@ class AuthService(
             return conToken(existente, universidad)
         }
 
-        val codigo = correo.substringBefore("@").uppercase()
+        val codigo = codigoLibre(correo)
         val nuevo = usuarioRepository.save(
             Usuario(
                 codigo = codigo,
@@ -134,11 +135,33 @@ class AuthService(
 
     @Transactional
     fun cambiarSede(codigo: String, sedeCodigo: String): UsuarioResponse {
-        validarSede(sedeCodigo)
-        val usuario = usuarioRepository.findById(codigo).orElse(null)
-            ?: throw ApiException(HttpStatus.UNAUTHORIZED, "Tu sesión no es válida. Vuelve a iniciar sesión.")
+        val usuario = usuarioDeSesion(codigo)
+        val universidad = universidadRepository.findById(usuario.idUniversidad).get()
+        validarSede(sedeCodigo, universidad)
         usuario.sedeCodigo = sedeCodigo
+        return aResponse(usuario, universidad)
+    }
+
+    /** Guarda cuándo aceptó los Términos y Condiciones (la app no deja pasar sin esto). */
+    @Transactional
+    fun aceptarTerminos(codigo: String): UsuarioResponse {
+        val usuario = usuarioDeSesion(codigo)
+        if (usuario.terminosAceptados == null) usuario.terminosAceptados = LocalDateTime.now()
         return aResponse(usuario, universidadRepository.findById(usuario.idUniversidad).get())
+    }
+
+    private fun usuarioDeSesion(codigo: String): Usuario =
+        usuarioRepository.findById(codigo).orElse(null)
+            ?: throw ApiException(HttpStatus.UNAUTHORIZED, "Tu sesión no es válida. Vuelve a iniciar sesión.")
+
+    /**
+     * El código es lo que va antes de la @. Con varias universidades dos personas pueden tener
+     * el mismo (jperez@upc.edu.pe y jperez@utp.edu.pe); al segundo se le agrega la universidad.
+     */
+    private fun codigoLibre(correo: String): String {
+        val base = correo.substringBefore("@").uppercase()
+        if (!usuarioRepository.existsById(base)) return base
+        return base + "." + universidadDe(correo).siglas
     }
 
     // RN01: solo correos de un dominio institucional habilitado
@@ -154,9 +177,13 @@ class AuthService(
         return universidad
     }
 
-    private fun validarSede(sedeCodigo: String) {
-        sedeRepository.findByCodigo(sedeCodigo)
+    // Cada persona solo puede elegir una sede de su propia universidad
+    private fun validarSede(sedeCodigo: String, universidad: Universidad) {
+        val sede = sedeRepository.findByCodigo(sedeCodigo)
             ?: throw ApiException(HttpStatus.NOT_FOUND, "La sede indicada no existe")
+        if (sede.idUniversidad != universidad.idUniversidad) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "Esa sede no pertenece a ${universidad.siglas}")
+        }
     }
 
     private fun conToken(u: Usuario, universidad: Universidad) =
@@ -169,7 +196,10 @@ class AuthService(
         rol = u.rol,
         sedeCodigo = u.sedeCodigo,
         universidad = universidad.siglas,
-        proveedor = u.proveedor
+        proveedor = u.proveedor,
+        nombreUniversidad = universidad.nombre,
+        colorUniversidad = universidad.colorAcento,
+        terminosAceptados = u.terminosAceptados != null
     )
 
     /** Campos que se leen de la respuesta de Microsoft Graph. */

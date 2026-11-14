@@ -3,8 +3,9 @@ package com.example.upnconecta.data
 import kotlin.math.abs
 
 /**
- * Datos de ejemplo de la T1. En la siguiente entrega estos datos
- * vendrán de Firebase (Firestore); por ahora se cargan localmente.
+ * Datos de ejemplo de la T1. Desde la T3 las sedes y los docentes llegan del backend
+ * (ver Catalogo); estas listas quedan como respaldo de la UPN si no hay internet
+ * ni copia guardada. Los puntajes de ejemplo siguen saliendo de aquí.
  */
 object DatosDemo {
 
@@ -58,7 +59,7 @@ object DatosDemo {
     )
 
     val sorteos = listOf(
-        Sorteo("kit_eco", "Kit Eco UPN", "Tomatodo térmico y bolsa reutilizable", "Termina el 30 de noviembre", 183),
+        Sorteo("kit_eco", "Kit Eco Campus", "Tomatodo térmico y bolsa reutilizable", "Termina el 30 de noviembre", 183),
         Sorteo("vale_cafeteria", "Vale digital S/ 50", "Consumo en la cafetería de tu sede", "Termina el 15 de diciembre", 412),
         Sorteo("cuadernos", "Pack de cuadernos reciclados", "3 cuadernos de papel 100 % reciclado", "Termina el 15 de diciembre", 96)
     )

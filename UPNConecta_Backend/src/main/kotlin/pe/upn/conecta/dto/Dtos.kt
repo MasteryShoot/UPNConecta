@@ -48,7 +48,19 @@ data class SedeResponse(
     val idSede: Int,
     val codigo: String,
     val nombre: String,
-    val direccion: String
+    val direccion: String,
+    val universidad: String = "",
+    val ciudad: String = "Lima",
+    val latitud: Double? = null,
+    val longitud: Double? = null
+)
+
+data class DocenteResponse(
+    val codigo: String,
+    val nombre: String,
+    val curso: String,
+    val facultad: String,
+    val sedeCodigo: String
 )
 
 data class CriterioResponse(
@@ -143,6 +155,10 @@ data class UsuarioResponse(
     val sedeCodigo: String?,
     val universidad: String,
     val proveedor: String,
+    val nombreUniversidad: String = "",
+    val colorUniversidad: String = "#FFD100",
+    // false: la app debe mostrar los Términos y Condiciones antes de dejarlo entrar
+    val terminosAceptados: Boolean = false,
     val token: String? = null
 )
 
@@ -150,5 +166,8 @@ data class UniversidadResponse(
     val idUniversidad: Int,
     val nombre: String,
     val siglas: String,
-    val dominioCorreo: String
+    val dominioCorreo: String,
+    val colorAcento: String = "#FFD100",
+    // true cuando ya se puede ingresar con su correo
+    val habilitada: Boolean = false
 )

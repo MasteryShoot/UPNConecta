@@ -79,6 +79,7 @@ import com.example.upnconecta.explorar.ExplorarActivity
 import com.example.upnconecta.inicio.HomeActivity
 import com.example.upnconecta.sorteo.SorteosActivity
 import com.example.upnconecta.ui.theme.Amarillo
+import com.example.upnconecta.ui.theme.SobreAcento
 import com.example.upnconecta.ui.theme.AmarilloSuave
 import com.example.upnconecta.ui.theme.Blanco
 import com.example.upnconecta.ui.theme.GrisClaro
@@ -224,7 +225,7 @@ fun BotonAmarillo(
         shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Amarillo,
-            contentColor = Negro,
+            contentColor = SobreAcento,
             disabledContainerColor = GrisClaro,
             disabledContentColor = GrisTexto
         )
@@ -255,7 +256,7 @@ fun TarjetaBlanca(
 
 /** Etiqueta pequeña en mayúsculas (ej. "CAFETERÍA" en el prototipo). */
 @Composable
-fun Etiqueta(texto: String, fondo: Color = Amarillo, color: Color = Negro) {
+fun Etiqueta(texto: String, fondo: Color = Amarillo, color: Color = if (fondo == Amarillo) SobreAcento else Negro) {
     Text(
         text = texto.uppercase(),
         style = MaterialTheme.typography.labelSmall,
@@ -394,7 +395,7 @@ fun IconoArea(areaId: String, tamano: Dp = 44.dp) {
             .background(Amarillo),
         contentAlignment = Alignment.Center
     ) {
-        Icon(iconoArea(areaId), contentDescription = null, tint = Negro, modifier = Modifier.size(tamano * 0.55f))
+        Icon(iconoArea(areaId), contentDescription = null, tint = SobreAcento, modifier = Modifier.size(tamano * 0.55f))
     }
 }
 
@@ -407,7 +408,10 @@ fun IconoArea(areaId: String, tamano: Dp = 44.dp) {
 fun ImagenSede(sede: Sede, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val id = remember(sede.imagen) {
-        context.resources.getIdentifier(sede.imagen, "drawable", context.packageName)
+        // Desde la T3 el id de la app (pe.grupo8.campusconecta) ya no es el paquete del código,
+        // por eso se prueba con los dos
+        context.resources.getIdentifier(sede.imagen, "drawable", context.packageName).takeIf { it != 0 }
+            ?: context.resources.getIdentifier(sede.imagen, "drawable", "com.example.upnconecta")
     }
     if (id != 0) {
         Image(

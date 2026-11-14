@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /**
- * Manejo de SharedPreferences de UPN Conecta.
+ * Manejo de SharedPreferences de Campus Conecta.
  *
  * Aquí se guarda todo lo que la app necesita recordar en el dispositivo:
  * cuentas registradas, sesión, sede elegida, evaluaciones, comentarios y sorteos.
@@ -28,14 +28,50 @@ class Preferencias(context: Context) {
         prefs.edit {
             putString(claveUsuario(correo, "nombre"), nombre.trim())
             // Si la cuenta viene de Microsoft aún no tiene sede: se elige en la siguiente pantalla
-            putString(claveUsuario(correo, "sede"), sedeId ?: DatosDemo.sedes.first().id)
+            if (sedeId != null) putString(claveUsuario(correo, "sede"), sedeId)
+            else remove(claveUsuario(correo, "sede"))
         }
     }
 
     fun usuario(correo: String): Usuario? {
         val nombre = prefs.getString(claveUsuario(correo, "nombre"), null) ?: return null
-        val sede = prefs.getString(claveUsuario(correo, "sede"), null) ?: DatosDemo.sedes.first().id
+        val sede = prefs.getString(claveUsuario(correo, "sede"), null) ?: ""
         return Usuario(nombre, normalizar(correo), sede)
+    }
+
+    /** true si la cuenta ya eligió su sede (las cuentas nuevas de Microsoft llegan sin sede). */
+    fun tieneSede(): Boolean = usuarioActual()?.sedeId?.isNotBlank() == true
+
+    // ------------------------------------------------------------ Universidad
+
+    fun guardarUniversidad(correo: String, universidad: Universidad) {
+        prefs.edit {
+            putString(claveUsuario(correo, "univ_siglas"), universidad.siglas)
+            putString(claveUsuario(correo, "univ_nombre"), universidad.nombre)
+            putLong(claveUsuario(correo, "univ_color"), universidad.color)
+        }
+    }
+
+    /** Universidad de la sesión actual; antes de iniciar sesión, la predeterminada. */
+    fun universidadActual(): Universidad {
+        val correo = correoSesion() ?: return Universidad.PREDETERMINADA
+        val siglas = prefs.getString(claveUsuario(correo, "univ_siglas"), null) ?: return Universidad.PREDETERMINADA
+        return Universidad(
+            siglas,
+            prefs.getString(claveUsuario(correo, "univ_nombre"), siglas) ?: siglas,
+            prefs.getLong(claveUsuario(correo, "univ_color"), Universidad.PREDETERMINADA.color)
+        )
+    }
+
+    // ------------------------------------------------------------- Privacidad
+
+    fun terminosAceptados(): Boolean {
+        val correo = correoSesion() ?: return false
+        return prefs.getBoolean(claveUsuario(correo, "terminos"), false)
+    }
+
+    fun marcarTerminos(correo: String, aceptados: Boolean) {
+        prefs.edit { putBoolean(claveUsuario(correo, "terminos"), aceptados) }
     }
 
     // ----------------------------------------------------------------- Sesión
@@ -74,7 +110,7 @@ class Preferencias(context: Context) {
 
     // ------------------------------------------------------------------- Sede
 
-    fun sedeActual(): String = usuarioActual()?.sedeId ?: DatosDemo.sedes.first().id
+    fun sedeActual(): String = usuarioActual()?.sedeId?.ifBlank { null } ?: Catalogo.sede(null).id
 
     fun guardarSede(sedeId: String) {
         val correo = prefs.getString(SESION_CORREO, null) ?: return
@@ -141,7 +177,7 @@ class Preferencias(context: Context) {
             val puntajes = datos[0].split(",").mapNotNull { it.toIntOrNull() }
             MiEvaluacion(
                 titulo = DatosDemo.area(partes[1]).nombre,
-                subtitulo = "UPN " + DatosDemo.sede(partes[0]).nombre,
+                subtitulo = Catalogo.sede(partes[0]).titulo,
                 promedio = if (puntajes.isEmpty()) 0f else puntajes.average().toFloat(),
                 fecha = datos.getOrNull(2)?.toLongOrNull() ?: 0L
             )
@@ -193,7 +229,7 @@ class Preferencias(context: Context) {
         val prefijo = "evaldoc|$correo|$ciclo|"
         return prefs.all.mapNotNull { (clave, valor) ->
             if (!clave.startsWith(prefijo) || valor !is String) return@mapNotNull null
-            val docente = DatosDemo.docente(clave.removePrefix(prefijo)) ?: return@mapNotNull null
+            val docente = Catalogo.docente(clave.removePrefix(prefijo)) ?: return@mapNotNull null
             val datos = valor.split(";")
             val puntajes = datos[0].split(",").mapNotNull { it.toIntOrNull() }
             MiEvaluacion(

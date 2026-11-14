@@ -1,5 +1,7 @@
 package com.example.upnconecta.sede
 
+import com.example.upnconecta.ui.theme.SobreAcento
+import com.example.upnconecta.data.Catalogo
 import android.app.Activity
 import android.os.Bundle
 import androidx.compose.runtime.key
@@ -88,7 +90,7 @@ class DetalleAreaActivity : ConectaActivity() {
         super.onCreate(savedInstanceState)
 
         // Datos recibidos desde el Home mediante el Intent
-        val sedeId = intent.getStringExtra(EXTRA_SEDE) ?: DatosDemo.sedes.first().id
+        val sedeId = intent.getStringExtra(EXTRA_SEDE) ?: Catalogo.sede(null).id
         val areaId = intent.getStringExtra(EXTRA_AREA) ?: DatosDemo.areas.first().id
 
         pantallaConecta(barraOscura = true) {
@@ -109,7 +111,7 @@ class DetalleAreaActivity : ConectaActivity() {
 fun PantallaDetalleArea(sedeId: String, areaId: String, refresco: Int) {
     val context = LocalContext.current
     val preferencias = remember { Preferencias(context) }
-    val sede = DatosDemo.sede(sedeId)
+    val sede = Catalogo.sede(sedeId)
     val area = DatosDemo.area(areaId)
     val resumen = preferencias.resumenArea(sedeId, areaId)
     val yaEvaluo = preferencias.yaEvaluoArea(sedeId, areaId)
@@ -177,14 +179,14 @@ fun PantallaDetalleArea(sedeId: String, areaId: String, refresco: Int) {
                             .background(Amarillo),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(iconoArea(area.id), null, tint = Negro, modifier = Modifier.size(28.dp))
+                        Icon(iconoArea(area.id), null, tint = SobreAcento, modifier = Modifier.size(28.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Etiqueta(area.categoria)
                         Spacer(Modifier.height(4.dp))
                         Text(area.nombre, color = Blanco, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text("UPN ${sede.nombre} · ${area.descripcion}", color = GrisClaro, fontSize = 12.sp)
+                        Text("${sede.titulo} · ${area.descripcion}", color = GrisClaro, fontSize = 12.sp)
                     }
                 }
             }
@@ -402,7 +404,7 @@ private fun TarjetaSostenibilidad(preferencias: Preferencias, sedeId: String, re
                 Text(if (comparar) "Ocultar comparación" else "Comparar sedes", color = Negro)
             }
             if (comparar) {
-                val ranking = DatosDemo.sedes
+                val ranking = Catalogo.sedes
                     .map { it to preferencias.resumenArea(it.id, "sostenibilidad") }
                     .sortedByDescending { it.second.promedioGeneral }
                 ranking.forEachIndexed { i, (sede, r) ->

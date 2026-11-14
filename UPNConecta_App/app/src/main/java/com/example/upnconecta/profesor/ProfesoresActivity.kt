@@ -1,5 +1,6 @@
 package com.example.upnconecta.profesor
 
+import com.example.upnconecta.data.Catalogo
 import android.os.Bundle
 import androidx.compose.runtime.key
 import android.widget.Toast
@@ -88,7 +89,7 @@ fun PantallaProfesores(refresco: Int) {
 
     // HU3.01: búsqueda por nombre/apellido o por asignatura
     val texto = busqueda.sinTildes()
-    val filtrados = DatosDemo.docentes.filter {
+    val filtrados = Catalogo.docentes.filter {
         it.nombre.sinTildes().contains(texto) || it.curso.sinTildes().contains(texto)
     }
 
@@ -156,7 +157,7 @@ private fun FilaDocente(docente: Docente, evaluado: Boolean, onClick: () -> Unit
             Column(Modifier.weight(1f)) {
                 Text(docente.nombre, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(docente.curso, fontSize = 13.sp)
-                Text("${docente.facultad} · UPN ${DatosDemo.sede(docente.sedeId).nombre}", color = GrisTexto, fontSize = 12.sp)
+                Text("${docente.facultad} · ${Catalogo.sede(docente.sedeId).titulo}", color = GrisTexto, fontSize = 12.sp)
             }
             if (evaluado) {
                 // HU3.02: la ficha cambia a estado "Evaluado"

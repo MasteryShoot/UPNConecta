@@ -16,3 +16,6 @@ local.properties
 # Registros de compilación locales
 *.log
 compilar.bat
+
+# Configuración de Firebase de cada equipo (se descarga de la consola)
+google-services.json
