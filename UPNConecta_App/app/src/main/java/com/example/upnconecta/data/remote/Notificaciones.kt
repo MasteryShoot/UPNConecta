@@ -95,7 +95,7 @@ object Notificaciones {
             PendingIntent.FLAG_IMMUTABLE
         )
         val aviso = NotificationCompat.Builder(context, CANAL)
-            .setSmallIcon(R.drawable.ic_logo_escudo)
+            .setSmallIcon(R.drawable.ic_notificacion)
             .setContentTitle(titulo)
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))

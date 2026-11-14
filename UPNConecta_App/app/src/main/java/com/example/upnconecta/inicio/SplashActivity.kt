@@ -1,5 +1,9 @@
 package com.example.upnconecta.inicio
 
+import androidx.compose.ui.graphics.Brush
+import com.example.upnconecta.ui.theme.Indigo
+import com.example.upnconecta.ui.theme.IndigoOscuro
+import com.example.upnconecta.ui.theme.Blanco
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -90,7 +94,7 @@ fun PantallaSplash() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Negro)
+            .background(Brush.verticalGradient(listOf(IndigoOscuro, Indigo)))
     ) {
         Column(
             modifier = Modifier.align(Alignment.Center),
@@ -98,14 +102,14 @@ fun PantallaSplash() {
             verticalArrangement = Arrangement.Center
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_logo_escudo),
+                painter = painterResource(R.drawable.ic_logo_campus),
                 contentDescription = "Logo Campus Conecta",
                 modifier = Modifier.size(96.dp)
             )
             Spacer(Modifier.height(20.dp))
-            Text("Campus Conecta", color = Amarillo, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text("Campus Conecta", color = Blanco, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text("Tu experiencia universitaria, en un solo lugar", color = GrisTexto, fontSize = 14.sp)
+            Text("Tu experiencia universitaria, en un solo lugar", color = Blanco.copy(alpha = 0.75f), fontSize = 14.sp)
         }
 
         Column(
@@ -120,7 +124,7 @@ fun PantallaSplash() {
                     .width(56.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(NegroSuave)
+                    .background(Blanco.copy(alpha = 0.25f))
             ) {
                 Box(
                     Modifier
@@ -129,11 +133,11 @@ fun PantallaSplash() {
                             scaleX = avance.value
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                         }
-                        .background(Amarillo)
+                        .background(Blanco)
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Text("Cargando portal universitario...", color = GrisTexto, fontSize = 12.sp)
+            Text("UPN · UPC · UTP · Universidad de Lima", color = Blanco.copy(alpha = 0.75f), fontSize = 12.sp)
         }
     }
 }

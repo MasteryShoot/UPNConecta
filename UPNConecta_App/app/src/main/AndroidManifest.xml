@@ -121,6 +121,6 @@
             android:value="novedades" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_logo_escudo" />
+            android:resource="@drawable/ic_notificacion" />
     </application>
 </manifest>

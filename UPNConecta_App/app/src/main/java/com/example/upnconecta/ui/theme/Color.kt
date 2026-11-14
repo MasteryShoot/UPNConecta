@@ -13,7 +13,8 @@ import androidx.compose.ui.graphics.luminance
  * y, como es un estado de Compose, todas las pantallas se repintan solas al cambiarlo.
  */
 object Acento {
-    var color by mutableStateOf(Color(0xFFFFD100))
+    // Antes de iniciar sesión la app usa el índigo de Campus Conecta
+    var color by mutableStateOf(Color(0xFF4F46E5))
         private set
 
     fun cambiar(argb: Long) {
@@ -37,12 +38,17 @@ private fun contraste(a: Color, b: Color): Float {
     return (claro + 0.05f) / (oscuro + 0.05f)
 }
 
-// Paleta de Campus Conecta (tomada del prototipo en Figma de la PC 04)
+// Marca Campus Conecta (T3): índigo, porque no coincide con ninguna de las universidades
+val Indigo = Color(0xFF4F46E5)
+val IndigoClaro = Color(0xFF6366F1)
+val IndigoOscuro = Color(0xFF312E81)
+
+// Paleta base (del prototipo de la PC 04); el negro ahora es un azul muy oscuro
 // Fondo suave del acento (antes era un amarillo pálido fijo)
 val AmarilloSuave: Color get() = lerp(Color.White, Acento.color, 0.22f)
-val Negro = Color(0xFF16161A)
-val NegroSuave = Color(0xFF2A2A30)
-val Fondo = Color(0xFFF4F5F7)
+val Negro = Color(0xFF1E1B4B)
+val NegroSuave = Color(0xFF312E81)
+val Fondo = Color(0xFFF5F6FB)
 val Blanco = Color(0xFFFFFFFF)
 val GrisTexto = Color(0xFF6B7280)
 val GrisClaro = Color(0xFFE5E7EB)

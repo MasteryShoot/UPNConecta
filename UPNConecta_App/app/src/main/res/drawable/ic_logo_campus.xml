@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de Campus Conecta: pin de ubicación con un birrete (campus + mapa) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13C19,5.13 15.87,2 12,2z" />
+    <path android:fillColor="#FF4F46E5" android:pathData="M12,6.3L7.8,8.4L12,10.5L16.2,8.4z" />
+    <path android:fillColor="#FF4F46E5" android:pathData="M9.6,9.7L9.6,11.3C9.6,12.1 10.7,12.7 12,12.7C13.3,12.7 14.4,12.1 14.4,11.3L14.4,9.7L12,10.9z" />
+    <path android:fillColor="#FF4F46E5" android:pathData="M15.6,8.7h0.6v2.8h-0.6z" />
+</vector>

@@ -26,8 +26,8 @@ data class Universidad(
     val color: Long
 ) {
     companion object {
-        // Mientras nadie inicia sesión la app usa el amarillo de Campus Conecta
-        val PREDETERMINADA = Universidad("UPN", "Universidad Privada del Norte", 0xFFFFD100)
+        // Mientras nadie inicia sesión la app usa el índigo de Campus Conecta
+        val PREDETERMINADA = Universidad("UPN", "Universidad Privada del Norte", 0xFF4F46E5)
 
         /** "#E30613" -> 0xFFE30613 */
         fun colorDeTexto(hex: String?): Long =

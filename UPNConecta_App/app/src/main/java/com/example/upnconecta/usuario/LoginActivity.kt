@@ -1,5 +1,11 @@
 package com.example.upnconecta.usuario
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import com.example.upnconecta.ui.theme.Indigo
+import com.example.upnconecta.ui.theme.IndigoOscuro
 import com.example.upnconecta.ui.theme.SobreAcento
 import com.example.upnconecta.data.Catalogo
 import android.content.Intent
@@ -202,24 +208,31 @@ fun PantallaLogin(respuestaMicrosoft: Uri? = null, alProcesar: () -> Unit = {}) 
             .imePadding()
             .verticalScroll(rememberScrollState())
     ) {
-        // Cabecera negra con el logo
+        // Cabecera índigo con el logo y las universidades que ya pueden entrar
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Negro)
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(Brush.verticalGradient(listOf(IndigoOscuro, Indigo)))
                 .statusBarsPadding()
-                .padding(top = 36.dp, bottom = 32.dp),
+                .padding(top = 36.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_logo_escudo),
+                painter = painterResource(R.drawable.ic_logo_campus),
                 contentDescription = "Logo Campus Conecta",
                 modifier = Modifier.size(64.dp)
             )
             Spacer(Modifier.height(12.dp))
-            Text("Campus Conecta", color = Amarillo, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Campus Conecta", color = Blanco, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("Califica tu campus · UPN, UPC, UTP y Universidad de Lima", color = GrisClaro, fontSize = 13.sp)
+            Text("Califica tu campus con tu correo institucional", color = Blanco.copy(alpha = 0.8f), fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Mismos colores que guarda la tabla UNIVERSIDAD del backend
+                listOf("UPN" to Color(0xFFFFD100), "UPC" to Color(0xFFE30613), "UTP" to Color(0xFFC8102E), "ULIMA" to Color(0xFFF47920))
+                    .forEach { (siglas, color) -> InsigniaUniversidad(siglas, color) }
+            }
         }
 
         Column(
@@ -231,7 +244,7 @@ fun PantallaLogin(respuestaMicrosoft: Uri? = null, alProcesar: () -> Unit = {}) 
             OutlinedTextField(
                 value = correo,
                 onValueChange = { correo = it; error = null },
-                placeholder = { Text("Ej. N00123456@upn.pe o u202312345@upc.edu.pe") },
+                placeholder = { Text("Ej. N00123456@upn.pe") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(12.dp),
@@ -394,5 +407,26 @@ private fun LogoMicrosoft() {
                 fila.forEach { Spacer(Modifier.size(8.dp).background(it)) }
             }
         }
+    }
+}
+
+/** Pastilla con la sigla de una universidad habilitada, con su color. */
+@Composable
+private fun InsigniaUniversidad(siglas: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Blanco.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(siglas, color = Blanco, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="amarillo_conecta">#FFFFD100</color>
+    <color name="indigo_conecta">#FF4F46E5</color>
+    <color name="indigo_oscuro">#FF312E81</color>
     <color name="negro_conecta">#FF16161A</color>
-    <color name="fondo_conecta">#FFF4F5F7</color>
+    <color name="fondo_conecta">#FFF5F6FB</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

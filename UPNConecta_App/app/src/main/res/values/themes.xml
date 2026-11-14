@@ -5,8 +5,8 @@
         <item name="android:windowBackground">@color/fondo_conecta</item>
     </style>
 
-    <!-- El splash arranca en negro para que no se vea un destello blanco -->
+    <!-- El splash arranca en índigo oscuro para que no se vea un destello blanco -->
     <style name="Theme.UPNConecta.Splash">
-        <item name="android:windowBackground">@color/negro_conecta</item>
+        <item name="android:windowBackground">@color/indigo_oscuro</item>
     </style>
 </resources>
