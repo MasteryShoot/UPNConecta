@@ -6,12 +6,18 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// La API key de Google Maps se lee desde local.properties (MAPS_API_KEY=...)
-// para no subirla al repositorio.
+// La API key de Google Maps se lee de maps.properties (va en el zip entregado, no en GitHub)
+// o, si no está, de local.properties. En ambos casos: MAPS_API_KEY=...
 val propiedadesLocales = Properties().apply {
-    val archivo = rootProject.file("local.properties")
-    if (archivo.exists()) archivo.inputStream().use { load(it) }
+    listOf("maps.properties", "local.properties").forEach { nombre ->
+        val archivo = rootProject.file(nombre)
+        if (archivo.exists()) archivo.inputStream().use { load(it) }
+    }
 }
+
+// Llave de depuración compartida del grupo: así el APK se firma con la misma huella SHA-1
+// en cualquier PC y el mapa (clave restringida a esa huella) se ve también al compilar el zip.
+val llaveGrupo = file("firma/debug.keystore")
 
 // Firebase (notificaciones): los datos salen del google-services.json que se descarga
 // de la consola de Firebase. Se leen aquí para no depender del plugin de Google Services.
@@ -65,6 +71,17 @@ android {
 
         listOf("APP_ID", "API_KEY", "PROJECT_ID", "SENDER_ID").forEach { campo ->
             buildConfigField("String", "FIREBASE_$campo", "\"${firebase[campo] ?: ""}\"")
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            if (llaveGrupo.exists()) {
+                storeFile = llaveGrupo
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 

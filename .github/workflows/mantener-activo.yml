@@ -1,0 +1,17 @@
+# Render (plan gratis) apaga el backend tras 15 minutos sin visitas y tarda casi un minuto
+# en volver a encender. Esta tarea de GitHub lo visita cada 10 minutos para que siempre
+# responda rápido, también cuando el docente abra la app.
+name: Mantener activo el backend
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Visitar la API
+        run: curl -fsS --max-time 120 -o /dev/null -w "HTTP %{http_code} en %{time_total}s\n" https://upnconecta-backend.onrender.com/api/universidades

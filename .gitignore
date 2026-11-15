@@ -19,3 +19,6 @@ compilar.bat
 
 # Configuración de Firebase de cada equipo (se descarga de la consola)
 google-services.json
+
+# Clave de Google Maps: solo viaja en el zip entregado, no en GitHub
+maps.properties
