@@ -63,15 +63,23 @@ data class Opinion(
     val texto: String,
     val puntaje: Int,
     val etiqueta: String,
-    val fecha: String
+    val fecha: String,
+    // id y tipo (RESENA, SUGERENCIA o DOCENTE) permiten reportarla (HU7.01)
+    val id: Int = 0,
+    val tipo: String = "",
+    val propia: Boolean = false
 )
 
-/** Resultado consolidado de un área de una sede en el ciclo actual. */
+/**
+ * Resultado consolidado de un área de una sede en el ciclo actual (calculado por la API).
+ * [promedioAlumnos] o [promedioDocentes] son null si ese grupo todavía no votó.
+ */
 data class ResumenArea(
     val promedioCriterios: List<Float>,
-    val promedioAlumnos: Float,
-    val promedioDocentes: Float,
-    val totalEvaluaciones: Int
+    val promedioAlumnos: Float?,
+    val promedioDocentes: Float?,
+    val totalEvaluaciones: Int,
+    val alertasReciclaje: Int = 0
 ) {
     val promedioGeneral: Float
         get() = if (promedioCriterios.isEmpty()) 0f else promedioCriterios.average().toFloat()
@@ -79,15 +87,6 @@ data class ResumenArea(
     val sinDatos: Boolean
         get() = totalEvaluaciones == 0
 }
-
-/** Sorteo de fin de ciclo (RN12: se priorizan premios digitales o reutilizables). */
-data class Sorteo(
-    val id: String,
-    val titulo: String,
-    val detalle: String,
-    val cierre: String,
-    val inscritos: Int
-)
 
 /** Usuario registrado en el dispositivo. */
 data class Usuario(

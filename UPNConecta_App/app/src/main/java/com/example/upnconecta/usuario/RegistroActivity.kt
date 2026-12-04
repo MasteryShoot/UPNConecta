@@ -289,10 +289,10 @@ fun DialogoTerminos(onAceptar: () -> Unit, onCerrar: () -> Unit) {
         title = { Text("Términos y condiciones") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val puntos = TextosPrivacidad.reglasDeUso + TextosPrivacidad.privacidad
-                puntos.forEachIndexed { i, punto ->
-                    Text("${i + 1}. $punto", fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
-                }
+                Text("TÉRMINOS Y CONDICIONES", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                TextosPrivacidad.reglasDeUso.forEachIndexed { i, c -> TextoClausula(i + 1, c) }
+                Text("POLÍTICA DE PRIVACIDAD", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                TextosPrivacidad.privacidad.forEachIndexed { i, c -> TextoClausula(i + 1, c) }
             }
         },
         confirmButton = {

@@ -121,3 +121,92 @@ data class DominioApi(
 )
 
 data class SedeUsuarioRequest(val sedeCodigo: String)
+
+// ------------------------------------------------ Examen Final: comunidad
+
+data class CriterioResumenApi(val idCriterio: Int, val nombre: String, val promedio: Double)
+
+/** HU4.01: resultados reales del área en el ciclo. */
+data class ResumenAreaApi(
+    val codigoSede: String,
+    val area: String,
+    val totalEvaluaciones: Int,
+    val promedioGeneral: Double,
+    val promedioCriterios: List<CriterioResumenApi>,
+    val promedioAlumnos: Double?,
+    val promedioDocentes: Double?,
+    val alertasReciclaje: Int
+)
+
+/** HU4.02: una fila del ranking de sedes. */
+data class ComparacionSedeApi(
+    val codigoSede: String,
+    val nombre: String,
+    val promedio: Double,
+    val totalEvaluaciones: Int
+)
+
+data class EvaluacionDocenteRequest(
+    val metodologia: Int,
+    val puntualidad: Int,
+    val dominioTema: Int,
+    val respeto: Int,
+    val comentario: String?,
+    val esAnonima: Boolean
+)
+
+data class EvaluacionDocenteApi(
+    val idEvaluacion: Int,
+    val codigoDocente: String,
+    val periodo: String,
+    val promedio: Double,
+    val esAnonima: Boolean,
+    val fecha: String
+)
+
+/** Publicación de la comunidad: reseña de área, sugerencia o reseña de docente. */
+data class PublicacionApi(
+    val id: Int,
+    val tipo: String,
+    val autor: String,
+    val rol: String,
+    val texto: String,
+    val promedio: Double,
+    val fecha: String,
+    val propia: Boolean = false
+)
+
+data class SugerenciaRequest(
+    val codigoSede: String,
+    val area: String,
+    val texto: String,
+    val esAnonima: Boolean
+)
+
+data class ReporteRequest(val tipo: String, val idContenido: Int, val motivo: String)
+
+data class SorteoApi(
+    val idSorteo: String,
+    val titulo: String,
+    val detalle: String,
+    val fechaCierre: String,
+    val inscritos: Long,
+    val inscrito: Boolean
+)
+
+data class SorteosApi(val boletos: Int, val totalAreas: Int, val sorteos: List<SorteoApi>)
+
+data class RectificarRequest(val nombreCompleto: String)
+
+/** Derecho ARCO de acceso. */
+data class MisDatosApi(
+    val cuenta: UsuarioRespuesta,
+    val terminosAceptadosEl: String?,
+    val evaluacionesDeAreas: Int,
+    val evaluacionesDeDocentes: Int,
+    val sugerencias: Int,
+    val reportesEnviados: Int,
+    val sorteosInscritos: Int,
+    val suspendido: Boolean,
+    val detalle: List<String>
+)

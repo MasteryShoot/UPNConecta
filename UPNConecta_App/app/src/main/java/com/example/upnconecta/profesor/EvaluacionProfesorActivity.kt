@@ -46,6 +46,11 @@ import androidx.compose.ui.unit.sp
 import com.example.upnconecta.data.DatosDemo
 import com.example.upnconecta.data.Moderacion
 import com.example.upnconecta.data.Opinion
+import com.example.upnconecta.data.ComunidadRepositorio
+import com.example.upnconecta.data.aOpinion
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.example.upnconecta.data.Preferencias
 import com.example.upnconecta.data.Roles
 import com.example.upnconecta.sede.ContadorCaracteres
@@ -99,18 +104,34 @@ fun PantallaEvaluacionProfesor(codigo: String) {
     val preferencias = remember { Preferencias(context) }
     val docente = Catalogo.docente(codigo) ?: return
 
+    val comunidad = remember { ComunidadRepositorio() }
+    val alcance = rememberCoroutineScope()
+    var yaEvaluo by remember { mutableStateOf(preferencias.yaEvaluoDocente(codigo)) }
+    var opiniones by remember { mutableStateOf<List<Opinion>>(emptyList()) }
+
+    // HU3.02: la API confirma si ya lo evaluó (aunque haya sido desde otro teléfono)
+    LaunchedEffect(codigo) {
+        comunidad.miEvaluacionDocente(codigo).onSuccess { mia ->
+            if (mia != null && !yaEvaluo) {
+                preferencias.guardarEvaluacionDocente(codigo, listOf(0, 0, 0, 0))
+                yaEvaluo = true
+            }
+        }
+        opiniones = comunidad.resenasDocente(codigo).getOrDefault(emptyList()).map { it.aOpinion("Reseña") }
+    }
+
     // HU3.02 - Escenario: intento de doble calificación
-    if (preferencias.yaEvaluoDocente(codigo)) {
+    if (yaEvaluo) {
         EvaluacionBloqueada("Evaluar docente", "Ya calificaste a este docente este semestre")
         return
     }
 
     val puntajes = remember { mutableStateListOf(0, 0, 0, 0) }
     var comentario by remember { mutableStateOf("") }
-    var anonimo by remember { mutableStateOf(false) }
+    var anonimo by remember { mutableStateOf(true) }
     var intento by remember { mutableStateOf(false) }
+    var enviando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val opiniones = preferencias.comentariosDocente(codigo) + DatosDemo.opinionesDocenteBase()
 
     fun finalizar() {
         intento = true
@@ -119,26 +140,27 @@ fun PantallaEvaluacionProfesor(codigo: String) {
         } else {
             Moderacion.validarComentario(comentario, obligatorio = false)
         }
-        if (error != null) return
-
-        preferencias.guardarEvaluacionDocente(codigo, puntajes.toList())
-        val usuario = preferencias.usuarioActual()
-        if (usuario != null) {
-            HistorialDb(context).guardarEvaluacion(
-                usuario.correo, HistorialDb.TIPO_DOCENTE, codigo,
-                docente.nombre, docente.curso, puntajes.average().toFloat()
+        if (error != null || enviando) return
+        enviando = true
+        alcance.launch {
+            comunidad.evaluarDocente(codigo, puntajes.toList(), comentario, anonimo).fold(
+                onSuccess = {
+                    preferencias.guardarEvaluacionDocente(codigo, puntajes.toList())
+                    val usuario = preferencias.usuarioActual()
+                    if (usuario != null) {
+                        HistorialDb(context).guardarEvaluacion(
+                            usuario.correo, HistorialDb.TIPO_DOCENTE, codigo,
+                            docente.nombre, docente.curso, puntajes.average().toFloat()
+                        )
+                    }
+                    // HU3.03: reseña anónima o pública
+                    val autor = if (anonimo) "Anónimo" else usuario?.nombre ?: "Alumno"
+                    Toast.makeText(context, "Evaluación registrada · Autor: $autor", Toast.LENGTH_LONG).show()
+                    (context as? Activity)?.finish()
+                },
+                onFailure = { error = it.message; enviando = false }
             )
         }
-        // HU3.03: reseña anónima o pública
-        val autor = if (anonimo) "Anónimo" else usuario?.nombre ?: "Alumno"
-        if (comentario.isNotBlank()) {
-            preferencias.publicarComentarioDocente(
-                codigo,
-                Opinion(autor, Roles.ALUMNO, comentario.trim(), puntajes.average().toInt(), "Reseña", "")
-            )
-        }
-        Toast.makeText(context, "Evaluación registrada · Autor: $autor", Toast.LENGTH_LONG).show()
-        (context as? Activity)?.finish()
     }
 
     Column(
@@ -216,6 +238,9 @@ fun PantallaEvaluacionProfesor(codigo: String) {
 
             Spacer(Modifier.height(4.dp))
             Text("Lo que dicen otros alumnos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (opiniones.isEmpty()) {
+                Text("Todavía no hay reseñas escritas de este docente en el ciclo.", color = GrisTexto, fontSize = 13.sp)
+            }
             opiniones.forEach { TarjetaOpinion(it) }
         }
 
@@ -233,7 +258,7 @@ fun PantallaEvaluacionProfesor(codigo: String) {
                 "Solo puedes evaluar a cada docente una vez por semestre.",
                 color = GrisTexto, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)
             )
-            BotonAmarillo("Finalizar evaluación", onClick = { finalizar() })
+            BotonAmarillo(if (enviando) "Enviando..." else "Finalizar evaluación", onClick = { finalizar() }, habilitado = !enviando)
         }
     }
 }

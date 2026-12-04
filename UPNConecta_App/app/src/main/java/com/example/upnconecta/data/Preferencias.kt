@@ -93,6 +93,16 @@ class Preferencias(context: Context) {
         }
     }
 
+    /** Derecho ARCO de cancelación: borra del teléfono todo lo guardado de la cuenta. */
+    fun borrarDatosDe(correo: String) {
+        val marca = normalizar(correo)
+        prefs.edit {
+            prefs.all.keys.filter { it.contains(marca) }.forEach { remove(it) }
+            if (prefs.getString(ULTIMO_CORREO, "") == marca) putString(ULTIMO_CORREO, "")
+        }
+        cerrarSesion()
+    }
+
     /** Token que entregó el backend; Retrofit lo envía en cada llamada. */
     fun token(): String? = prefs.getString(SESION_TOKEN, null)
 
@@ -138,6 +148,13 @@ class Preferencias(context: Context) {
                 putInt("alerta|$sedeId", alertasReciclaje(sedeId) + 1)
             }
         }
+    }
+
+    /** Copia local de una evaluación que ya existe en la API (sin volver a contar alertas). */
+    fun sincronizarEvaluacionArea(sedeId: String, areaId: String, puntajes: List<Int>, experiencia: Int, tieneComentario: Boolean) {
+        val valor = puntajes.joinToString(",") + ";" + experiencia + ";" + System.currentTimeMillis()
+        prefs.edit { putString(claveEvaluacion(sedeId, areaId), valor) }
+        marcarComentarioArea(sedeId, areaId, tieneComentario)
     }
 
     /** Copia local de la evaluación eliminada en el backend (DELETE). */
@@ -190,27 +207,29 @@ class Preferencias(context: Context) {
      * del usuario (si ya la envió). Separa alumnos y docentes (HU4.01).
      */
     fun resumenArea(sedeId: String, areaId: String): ResumenArea {
-        val base = DatosDemo.puntajesBase(sedeId, areaId)
-        val votos = DatosDemo.votosBase(sedeId, areaId)
-        val propios = puntajesUsuario(sedeId, areaId)
-
-        if (votos == 0 && propios == null) {
-            return ResumenArea(emptyList(), 0f, 0f, 0)
-        }
-
-        val criterios = base.mapIndexed { i, valor ->
-            val mio = propios?.getOrNull(i)?.toFloat()
-            if (mio == null) valor else (valor * votos + mio) / (votos + 1)
-        }
-        val general = criterios.average().toFloat()
-        // Diferencia simulada entre la percepción de alumnos y docentes (entre -1.2 y +1.2)
-        val diferencia = ((kotlin.math.abs((sedeId + areaId).hashCode()) % 13) - 6) / 5f
+        // Copia del último resultado que entregó la API (GET /resenas/resumen): así el Inicio
+        // muestra los puntajes aunque no haya conexión. Formato: c1,c2,c3;alumnos;docentes;total;alertas
+        val guardado = prefs.getString("resumen|$sedeId|$areaId", null)
+            ?: return ResumenArea(emptyList(), null, null, 0)
+        val p = guardado.split(";")
         return ResumenArea(
-            promedioCriterios = criterios,
-            promedioAlumnos = (general - diferencia / 2).coerceIn(1f, 5f),
-            promedioDocentes = (general + diferencia / 2).coerceIn(1f, 5f),
-            totalEvaluaciones = votos + if (propios != null) 1 else 0
+            promedioCriterios = p[0].split(",").mapNotNull { it.toFloatOrNull() },
+            promedioAlumnos = p.getOrNull(1)?.toFloatOrNull(),
+            promedioDocentes = p.getOrNull(2)?.toFloatOrNull(),
+            totalEvaluaciones = p.getOrNull(3)?.toIntOrNull() ?: 0,
+            alertasReciclaje = p.getOrNull(4)?.toIntOrNull() ?: 0
         )
+    }
+
+    fun guardarResumen(sedeId: String, areaId: String, r: ResumenArea) {
+        val valor = listOf(
+            r.promedioCriterios.joinToString(","),
+            r.promedioAlumnos?.toString() ?: "",
+            r.promedioDocentes?.toString() ?: "",
+            r.totalEvaluaciones.toString(),
+            r.alertasReciclaje.toString()
+        ).joinToString(";")
+        prefs.edit { putString("resumen|$sedeId|$areaId", valor) }
     }
 
     // ------------------------------------------------- Evaluación de docentes
@@ -247,48 +266,14 @@ class Preferencias(context: Context) {
     fun yaComentoArea(sedeId: String, areaId: String): Boolean =
         prefs.getBoolean("comentu|${correoSesion()}|$ciclo|$sedeId|$areaId", false)
 
-    fun publicarComentarioArea(sedeId: String, areaId: String, opinion: Opinion) {
-        agregarOpinion("coment|$sedeId|$areaId", opinion)
+    /** La sugerencia ya está en la API; aquí solo se marca para el contador del Perfil. */
+    fun marcarSugerencia(sedeId: String, areaId: String) {
         prefs.edit { putBoolean("comentu|${correoSesion()}|$ciclo|$sedeId|$areaId", true) }
     }
-
-    fun comentariosArea(sedeId: String, areaId: String): List<Opinion> =
-        leerOpiniones("coment|$sedeId|$areaId")
-
-    fun publicarComentarioDocente(codigo: String, opinion: Opinion) =
-        agregarOpinion("comentdoc|$codigo", opinion)
-
-    fun comentariosDocente(codigo: String): List<Opinion> =
-        leerOpiniones("comentdoc|$codigo")
 
     fun totalComentariosUsuario(): Int {
         val prefijo = "comentu|${correoSesion()}|"
         return prefs.all.keys.count { it.startsWith(prefijo) }
-    }
-
-    // Cada opinión se guarda en una sola línea; los campos van separados con \u001F
-    private fun agregarOpinion(clave: String, opinion: Opinion) {
-        val linea = listOf(
-            opinion.autor, opinion.rol, opinion.texto.replace("\n", " "),
-            opinion.puntaje.toString(), opinion.etiqueta, System.currentTimeMillis().toString()
-        ).joinToString(SEP_CAMPO) { it.replace(SEP_CAMPO, " ").replace(SEP_REGISTRO, " ") }
-        val actual = prefs.getString(clave, "") ?: ""
-        val nuevo = if (actual.isEmpty()) linea else linea + SEP_REGISTRO + actual
-        prefs.edit { putString(clave, nuevo) }
-    }
-
-    private fun leerOpiniones(clave: String): List<Opinion> {
-        val guardado = prefs.getString(clave, "") ?: ""
-        if (guardado.isEmpty()) return emptyList()
-        return guardado.split(SEP_REGISTRO).mapNotNull { linea ->
-            val c = linea.split(SEP_CAMPO)
-            if (c.size < 6) return@mapNotNull null
-            Opinion(
-                autor = c[0], rol = c[1], texto = c[2],
-                puntaje = c[3].toIntOrNull() ?: 0, etiqueta = c[4],
-                fecha = fechaRelativa(c[5].toLongOrNull() ?: 0L)
-            )
-        }
     }
 
     // ---------------------------------------------------------------- Sorteos
@@ -300,8 +285,10 @@ class Preferencias(context: Context) {
         prefs.edit { putBoolean("sorteo|${correoSesion()}|$sorteoId", true) }
     }
 
-    fun totalSorteosInscritos(): Int =
-        DatosDemo.sorteos.count { estaInscrito(it.id) }
+    fun totalSorteosInscritos(): Int {
+        val prefijo = "sorteo|${correoSesion()}|"
+        return prefs.all.keys.count { it.startsWith(prefijo) }
+    }
 
     // ------------------------------------------------------------- Utilidades
 

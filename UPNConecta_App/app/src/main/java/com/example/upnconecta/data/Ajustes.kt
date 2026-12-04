@@ -41,6 +41,12 @@ class Ajustes(context: Context, private val correo: String) {
         get() = prefs.getString(clave("metodo"), METODO_CORREO) ?: METODO_CORREO
         set(valor) = prefs.edit { putString(clave("metodo"), valor) }
 
+    /** Derecho ARCO de cancelación: borra los ajustes de la cuenta. */
+    fun borrar() {
+        val prefijo = "${correo.lowercase()}|"
+        prefs.edit { prefs.all.keys.filter { it.startsWith(prefijo) }.forEach { remove(it) } }
+    }
+
     private fun clave(nombre: String) = "${correo.lowercase()}|$nombre"
 
     companion object {

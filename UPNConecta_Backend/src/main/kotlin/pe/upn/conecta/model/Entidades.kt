@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.MapKeyColumn
 import jakarta.persistence.Table
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /*
@@ -98,7 +99,9 @@ class Usuario(
     var proveedor: String = "CORREO",
     // null mientras la persona no acepte los Términos y Condiciones
     @Column(name = "terminos_aceptados")
-    var terminosAceptados: LocalDateTime? = null
+    var terminosAceptados: LocalDateTime? = null,
+    // true cuando la comunidad le ocultó 3 publicaciones: ya no puede publicar (uso indebido)
+    var suspendido: Boolean = false
 )
 
 @Entity
@@ -142,6 +145,8 @@ class Resena(
     var esAnonima: Boolean = false,
     @Column(name = "sin_reciclaje")
     var sinReciclaje: Boolean = false,
+    // true cuando recibió 3 reportes: deja de mostrarse a la comunidad
+    var oculta: Boolean = false,
     var fecha: LocalDateTime = LocalDateTime.now(),
 
     @ElementCollection(fetch = FetchType.EAGER)
@@ -149,4 +154,99 @@ class Resena(
     @MapKeyColumn(name = "id_criterio")
     @Column(name = "puntaje")
     var calificaciones: MutableMap<Int, Int> = mutableMapOf()
+)
+
+/** Evaluación de un docente (HU3.02): una por alumno, docente y ciclo. */
+@Entity
+@Table(name = "evaluacion_docente")
+class EvaluacionDocente(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_evaluacion")
+    var idEvaluacion: Int? = null,
+    @Column(name = "codigo_docente")
+    var codigoDocente: String = "",
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_usuario")
+    var usuario: Usuario? = null,
+    var periodo: String = "",
+    var metodologia: Int = 0,
+    var puntualidad: Int = 0,
+    @Column(name = "dominio_tema")
+    var dominioTema: Int = 0,
+    var respeto: Int = 0,
+    var comentario: String? = null,
+    @Column(name = "es_anonima")
+    var esAnonima: Boolean = true,
+    var oculta: Boolean = false,
+    var fecha: LocalDateTime = LocalDateTime.now()
+) {
+    val promedio: Double
+        get() = Math.round((metodologia + puntualidad + dominioTema + respeto) / 4.0 * 10) / 10.0
+}
+
+/** Comentario o propuesta de mejora sobre un área de la sede (HU3.03). */
+@Entity
+@Table(name = "sugerencia")
+class Sugerencia(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_sugerencia")
+    var idSugerencia: Int? = null,
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_usuario")
+    var usuario: Usuario? = null,
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_sede")
+    var sede: Sede? = null,
+    var area: String = "",
+    var periodo: String = "",
+    var texto: String = "",
+    @Column(name = "es_anonima")
+    var esAnonima: Boolean = false,
+    var oculta: Boolean = false,
+    var fecha: LocalDateTime = LocalDateTime.now()
+)
+
+/** Reporte de contenido ofensivo o falso (HU7.01). */
+@Entity
+@Table(name = "reporte")
+class Reporte(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_reporte")
+    var idReporte: Int? = null,
+    var tipo: String = "",
+    @Column(name = "id_contenido")
+    var idContenido: Int = 0,
+    @Column(name = "id_usuario")
+    var idUsuario: String = "",
+    var motivo: String = "",
+    var fecha: LocalDateTime = LocalDateTime.now()
+)
+
+@Entity
+@Table(name = "sorteo")
+class Sorteo(
+    @Id
+    @Column(name = "id_sorteo")
+    var idSorteo: String = "",
+    var titulo: String = "",
+    var detalle: String = "",
+    @Column(name = "fecha_cierre")
+    var fechaCierre: LocalDate = LocalDate.now()
+)
+
+@Entity
+@Table(name = "inscripcion_sorteo")
+class InscripcionSorteo(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_inscripcion")
+    var idInscripcion: Int? = null,
+    @Column(name = "id_sorteo")
+    var idSorteo: String = "",
+    @Column(name = "id_usuario")
+    var idUsuario: String = "",
+    var fecha: LocalDateTime = LocalDateTime.now()
 )

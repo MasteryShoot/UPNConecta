@@ -51,6 +51,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.upnconecta.data.Area
+import com.example.upnconecta.data.ComunidadRepositorio
+import com.example.upnconecta.data.aOpinion
+import com.example.upnconecta.data.aResumen
+import com.example.upnconecta.data.remote.ComparacionSedeApi
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.example.upnconecta.data.DatosDemo
 import com.example.upnconecta.data.Opinion
 import com.example.upnconecta.data.Preferencias
@@ -113,26 +125,42 @@ fun PantallaDetalleArea(sedeId: String, areaId: String, refresco: Int) {
     val preferencias = remember { Preferencias(context) }
     val sede = Catalogo.sede(sedeId)
     val area = DatosDemo.area(areaId)
-    val resumen = preferencias.resumenArea(sedeId, areaId)
     val yaEvaluo = preferencias.yaEvaluoArea(sedeId, areaId)
+    val comunidad = remember { ComunidadRepositorio() }
 
-    // Opiniones guardadas en el backend (GET /resenas); si no hay conexión solo se ven las locales
-    var opinionesServidor by remember { mutableStateOf<List<Opinion>>(emptyList()) }
+    // HU4.01: resultados reales de la API. Mientras cargan, o sin conexión, se ve la última copia guardada
+    var resumen by remember { mutableStateOf(preferencias.resumenArea(sedeId, areaId)) }
+    var opiniones by remember { mutableStateOf<List<Opinion>>(emptyList()) }
+    var cargando by remember { mutableStateOf(true) }
+    var sinConexion by remember { mutableStateOf(false) }
     LaunchedEffect(refresco) {
-        ResenaRepositorio().opiniones(sedeId, areaId).onSuccess { lista ->
-            opinionesServidor = lista.filter { !it.comentario.isNullOrBlank() }.map {
+        comunidad.resumen(sedeId, areaId).fold(
+            onSuccess = {
+                resumen = it.aResumen()
+                preferencias.guardarResumen(sedeId, areaId, resumen)
+            },
+            onFailure = { sinConexion = true }
+        )
+        // Reseñas con comentario (GET /resenas) y sugerencias (GET /sugerencias)
+        val resenas = ResenaRepositorio().opiniones(sedeId, areaId).getOrDefault(emptyList())
+            .filter { !it.comentario.isNullOrBlank() }
+            .map {
                 Opinion(
                     autor = it.autor,
                     rol = if (it.rol == "DOCENTE") Roles.DOCENTE else Roles.ALUMNO,
                     texto = it.comentario!!,
                     puntaje = it.promedio.roundToInt(),
                     etiqueta = area.nombre,
-                    fecha = it.fecha.take(10)
+                    fecha = it.fecha.take(10),
+                    id = it.idResena,
+                    tipo = "RESENA"
                 )
             }
-        }
+        val sugerencias = comunidad.sugerencias(sedeId, areaId).getOrDefault(emptyList())
+            .map { it.aOpinion("Sugerencia") }
+        opiniones = (resenas + sugerencias).sortedByDescending { it.fecha }
+        cargando = false
     }
-    val opiniones = opinionesServidor + preferencias.comentariosArea(sedeId, areaId) + DatosDemo.opinionesBase(areaId)
 
     Column(
         modifier = Modifier
@@ -195,6 +223,12 @@ fun PantallaDetalleArea(sedeId: String, areaId: String, refresco: Int) {
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                if (sinConexion) {
+                    Text(
+                        "Sin conexión: se muestran los últimos resultados guardados en el teléfono.",
+                        color = GrisTexto, fontSize = 12.sp
+                    )
+                }
                 if (resumen.sinDatos) {
                     // HU4.01 - Escenario: sede sin calificaciones registradas
                     TarjetaBlanca(Modifier.fillMaxWidth()) {
@@ -215,10 +249,13 @@ fun PantallaDetalleArea(sedeId: String, areaId: String, refresco: Int) {
                 }
 
                 if (area.id == "sostenibilidad") {
-                    TarjetaSostenibilidad(preferencias, sedeId, resumen)
+                    TarjetaSostenibilidad(sedeId, resumen)
                 }
 
                 Text("Opiniones de la comunidad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (!cargando && opiniones.isEmpty()) {
+                    Text("Todavía no hay opiniones escritas sobre esta área en el ciclo.", color = GrisTexto, fontSize = 13.sp)
+                }
                 opiniones.forEach { TarjetaOpinion(it) }
             }
         }
@@ -316,12 +353,13 @@ private fun TarjetaIndice(resumen: ResumenArea) {
 
 @Composable
 private fun TarjetaCriterios(area: Area, resumen: ResumenArea) {
-    val peor = area.criterios.indices.minByOrNull { resumen.promedioCriterios[it] } ?: 0
+    val valor = { i: Int -> resumen.promedioCriterios.getOrElse(i) { 0f } }
+    val peor = area.criterios.indices.minByOrNull { valor(it) } ?: 0
     TarjetaBlanca(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Puntaje por criterio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             area.criterios.forEachIndexed { i, criterio ->
-                BarraCriterio(criterio, resumen.promedioCriterios[i])
+                BarraCriterio(criterio, valor(i))
             }
             Row(
                 Modifier
@@ -347,20 +385,23 @@ private fun TarjetaAlumnosDocentes(resumen: ResumenArea) {
             Text("¿Cómo lo ven alumnos y docentes?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             FilaComparativa("🎓 Alumnos", resumen.promedioAlumnos, Amarillo)
             FilaComparativa("👩‍🏫 Docentes", resumen.promedioDocentes, Azul)
-            val diferencia = kotlin.math.abs(resumen.promedioAlumnos - resumen.promedioDocentes)
-            if (diferencia >= 0.8f) {
+            val alumnos = resumen.promedioAlumnos
+            val docentes = resumen.promedioDocentes
+            if (alumnos != null && docentes != null && kotlin.math.abs(alumnos - docentes) >= 0.8f) {
                 Text("⚠️ Hay una diferencia notable entre ambas percepciones.", color = GrisTexto, fontSize = 12.sp)
+            } else if (alumnos == null || docentes == null) {
+                Text("La comparación se completa cuando votan alumnos y docentes.", color = GrisTexto, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun FilaComparativa(texto: String, valor: Float, color: Color) {
+private fun FilaComparativa(texto: String, valor: Float?, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(texto, fontSize = 13.sp, modifier = Modifier.width(100.dp))
         LinearProgressIndicator(
-            progress = { valor / 5f },
+            progress = { (valor ?: 0f) / 5f },
             modifier = Modifier
                 .weight(1f)
                 .height(12.dp)
@@ -370,15 +411,18 @@ private fun FilaComparativa(texto: String, valor: Float, color: Color) {
             drawStopIndicator = {}
         )
         Spacer(Modifier.width(10.dp))
-        Text("%.1f".format(valor), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(valor?.let { "%.1f".format(it) } ?: "—", fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
 
 /** HU5.02: indicador de sostenibilidad y comparativo entre sedes. */
 @Composable
-private fun TarjetaSostenibilidad(preferencias: Preferencias, sedeId: String, resumen: ResumenArea) {
+private fun TarjetaSostenibilidad(sedeId: String, resumen: ResumenArea) {
     var comparar by remember { mutableStateOf(false) }
-    val alertas = preferencias.alertasReciclaje(sedeId)
+    var ranking by remember { mutableStateOf<List<ComparacionSedeApi>?>(null) }
+    var errorRanking by remember { mutableStateOf<String?>(null) }
+    val alcance = rememberCoroutineScope()
+    val alertas = resumen.alertasReciclaje
     TarjetaBlanca(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("♻️ Indicador de sostenibilidad (ODS 12)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -400,21 +444,34 @@ private fun TarjetaSostenibilidad(preferencias: Preferencias, sedeId: String, re
                     Text("Sin infraestructura de reciclaje reportada", color = Rojo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            OutlinedButton(onClick = { comparar = !comparar }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                comparar = !comparar
+                // HU4.02: el ranking se calcula en la API con todas las evaluaciones del ciclo
+                if (comparar && ranking == null) alcance.launch {
+                    ComunidadRepositorio().compararSedes(Catalogo.universidad.siglas, "sostenibilidad").fold(
+                        onSuccess = { ranking = it }, onFailure = { errorRanking = it.message }
+                    )
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (comparar) "Ocultar comparación" else "Comparar sedes", color = Negro)
             }
             if (comparar) {
-                val ranking = Catalogo.sedes
-                    .map { it to preferencias.resumenArea(it.id, "sostenibilidad") }
-                    .sortedByDescending { it.second.promedioGeneral }
-                ranking.forEachIndexed { i, (sede, r) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}.", fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
-                        Text(sede.nombre, fontSize = 13.sp, modifier = Modifier.weight(1f),
-                            fontWeight = if (sede.id == sedeId) FontWeight.Bold else FontWeight.Normal)
-                        Text(if (r.sinDatos) "Sin datos" else "%.1f".format(r.promedioGeneral), fontSize = 13.sp)
+                val lista = ranking
+                when {
+                    errorRanking != null -> Text(errorRanking!!, color = Rojo, fontSize = 12.sp)
+                    lista == null -> Text("Cargando comparación...", color = GrisTexto, fontSize = 12.sp)
+                    else -> lista.forEachIndexed { i, r ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}.", fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
+                            Text(r.nombre, fontSize = 13.sp, modifier = Modifier.weight(1f),
+                                fontWeight = if (r.codigoSede == sedeId) FontWeight.Bold else FontWeight.Normal)
+                            Text(
+                                if (r.totalEvaluaciones == 0) "Sin datos" else "%.1f (%d)".format(r.promedio, r.totalEvaluaciones),
+                                fontSize = 13.sp
+                            )
+                        }
+                        if (i < lista.lastIndex) HorizontalDivider(color = GrisClaro)
                     }
-                    if (i < ranking.lastIndex) HorizontalDivider(color = GrisClaro)
                 }
             }
         }
@@ -437,6 +494,11 @@ private fun MiniDato(titulo: String, valor: String, modifier: Modifier, color: C
 
 @Composable
 fun TarjetaOpinion(opinion: Opinion) {
+    var reportar by remember { mutableStateOf(false) }
+    var reportada by remember { mutableStateOf(false) }
+    if (reportar) {
+        DialogoReporte(opinion, onCerrar = { enviado -> reportar = false; if (enviado) reportada = true })
+    }
     TarjetaBlanca(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -458,6 +520,15 @@ fun TarjetaOpinion(opinion: Opinion) {
                 if (opinion.puntaje > 0) {
                     Text(estadoPuntaje(opinion.puntaje.toFloat()).emoji, fontSize = 20.sp)
                 }
+                // HU7.01: se puede reportar lo que publicó otra persona
+                if (opinion.id > 0 && !opinion.propia) {
+                    IconButton(onClick = { reportar = true }, enabled = !reportada) {
+                        Icon(
+                            Icons.Filled.Flag, "Reportar publicación",
+                            tint = if (reportada) Rojo else GrisClaro, modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(opinion.texto, fontSize = 14.sp)
@@ -467,4 +538,59 @@ fun TarjetaOpinion(opinion: Opinion) {
             }
         }
     }
+}
+
+/** HU7.01: el usuario elige el motivo y la API cuenta el reporte (3 reportes ocultan la publicación). */
+@Composable
+private fun DialogoReporte(opinion: Opinion, onCerrar: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var motivo by remember { mutableStateOf(ComunidadRepositorio.MOTIVOS.first().first) }
+    var enviando by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { onCerrar(false) },
+        containerColor = Blanco,
+        title = { Text("Reportar publicación") },
+        text = {
+            Column {
+                Text("¿Por qué no debería mostrarse?", fontSize = 13.sp, color = GrisTexto)
+                ComunidadRepositorio.MOTIVOS.forEach { (clave, texto) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { motivo = clave },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = motivo == clave, onClick = { motivo = clave },
+                            colors = RadioButtonDefaults.colors(selectedColor = Negro)
+                        )
+                        Text(texto, fontSize = 14.sp)
+                    }
+                }
+                Text(
+                    "Con 3 reportes de personas distintas la publicación se oculta. Reportar sin motivo también es uso indebido.",
+                    fontSize = 11.sp, color = GrisTexto
+                )
+                error?.let { Text(it, color = Rojo, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !enviando, onClick = {
+                enviando = true
+                alcance.launch {
+                    ComunidadRepositorio().reportar(opinion.tipo, opinion.id, motivo).fold(
+                        onSuccess = {
+                            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+                            onCerrar(true)
+                        },
+                        onFailure = { error = it.message; enviando = false }
+                    )
+                }
+            }) { Text(if (enviando) "Enviando..." else "Reportar", color = Rojo, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = { onCerrar(false) }) { Text("Cancelar", color = GrisTexto) } }
+    )
 }

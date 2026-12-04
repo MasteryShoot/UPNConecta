@@ -81,4 +81,47 @@ interface ApiService {
     // DELETE
     @DELETE("resenas/{idResena}")
     suspend fun eliminarResena(@Path("idResena") idResena: Int): MensajeApi
+
+    // ------------------------------------------- Examen Final: comunidad
+
+    @GET("resenas/resumen")
+    suspend fun resumenArea(@Query("sede") codigoSede: String, @Query("area") area: String): ResumenAreaApi
+
+    @GET("resenas/comparar")
+    suspend fun compararSedes(@Query("universidad") universidad: String, @Query("area") area: String): List<ComparacionSedeApi>
+
+    @POST("docentes/{codigo}/evaluaciones")
+    suspend fun evaluarDocente(@Path("codigo") codigo: String, @Body datos: EvaluacionDocenteRequest): EvaluacionDocenteApi
+
+    // 404 si todavía no lo evaluó en el ciclo
+    @GET("docentes/{codigo}/evaluaciones/mia")
+    suspend fun miEvaluacionDocente(@Path("codigo") codigo: String): Response<EvaluacionDocenteApi>
+
+    @GET("docentes/{codigo}/evaluaciones")
+    suspend fun resenasDocente(@Path("codigo") codigo: String): List<PublicacionApi>
+
+    @POST("sugerencias")
+    suspend fun publicarSugerencia(@Body datos: SugerenciaRequest): PublicacionApi
+
+    @GET("sugerencias")
+    suspend fun sugerencias(@Query("sede") codigoSede: String, @Query("area") area: String): List<PublicacionApi>
+
+    @POST("reportes")
+    suspend fun reportar(@Body datos: ReporteRequest): MensajeApi
+
+    @GET("sorteos")
+    suspend fun sorteos(): SorteosApi
+
+    @POST("sorteos/{idSorteo}/inscripcion")
+    suspend fun inscribirSorteo(@Path("idSorteo") idSorteo: String): MensajeApi
+
+    // Derechos ARCO
+    @GET("usuarios/me/datos")
+    suspend fun misDatos(): MisDatosApi
+
+    @PUT("usuarios/me")
+    suspend fun rectificarNombre(@Body datos: RectificarRequest): UsuarioRespuesta
+
+    @DELETE("usuarios/me")
+    suspend fun eliminarCuenta(): MensajeApi
 }

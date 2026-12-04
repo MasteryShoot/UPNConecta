@@ -195,6 +195,12 @@ class HistorialDb(context: Context) :
         return lista
     }
 
+    /** Derecho ARCO de cancelación: borra del teléfono el historial y las visitas de la cuenta. */
+    fun borrarDatosDe(correo: String) {
+        writableDatabase.delete(T_HISTORIAL, "correo = ?", arrayOf(correo))
+        writableDatabase.delete(T_VISITAS, "correo = ?", arrayOf(correo))
+    }
+
     // --------------------------------------------------------------- Visitas
 
     fun registrarVisita(correo: String, sedeId: String) {

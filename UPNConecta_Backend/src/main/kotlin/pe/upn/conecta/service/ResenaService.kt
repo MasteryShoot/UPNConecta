@@ -6,6 +6,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import pe.upn.conecta.config.ApiException
 import pe.upn.conecta.dto.CalificacionResponse
+import pe.upn.conecta.dto.CalificacionResumen
+import pe.upn.conecta.dto.ComparacionSedeResponse
+import pe.upn.conecta.dto.ResumenAreaResponse
 import pe.upn.conecta.dto.OpinionResponse
 import pe.upn.conecta.dto.ResenaRequest
 import pe.upn.conecta.dto.ResenaResponse
@@ -15,6 +18,7 @@ import pe.upn.conecta.model.Usuario
 import pe.upn.conecta.repository.CriterioRepository
 import pe.upn.conecta.repository.ResenaRepository
 import pe.upn.conecta.repository.SedeRepository
+import pe.upn.conecta.repository.UniversidadRepository
 import pe.upn.conecta.repository.UsuarioRepository
 import java.time.LocalDateTime
 
@@ -28,6 +32,7 @@ class ResenaService(
     private val sedeRepository: SedeRepository,
     private val criterioRepository: CriterioRepository,
     private val usuarioRepository: UsuarioRepository,
+    private val universidadRepository: UniversidadRepository,
     @Value("\${app.periodo-actual}") private val periodoActual: String
 ) {
 
@@ -37,6 +42,7 @@ class ResenaService(
     fun registrar(request: ResenaRequest, codigoUsuario: String): ResenaResponse {
         val usuario = usuarioRepository.findById(codigoUsuario).orElse(null)
             ?: throw ApiException(HttpStatus.UNAUTHORIZED, "Tu sesión no es válida. Vuelve a iniciar sesión.")
+        ReglasUsuario.validarQuePuedePublicar(usuario)
         val sede = sedeRepository.findByCodigo(request.codigoSede)
             ?: throw ApiException(HttpStatus.NOT_FOUND, "La sede indicada no existe")
         // Un alumno de la UTP no puede calificar una sede de la UPC
@@ -82,6 +88,7 @@ class ResenaService(
     @Transactional(readOnly = true)
     fun listarPorArea(codigoSede: String, area: String): List<OpinionResponse> =
         resenaRepository.findBySedeCodigoAndAreaAndPeriodoOrderByFechaDesc(codigoSede, area, periodoActual)
+            .filter { !it.oculta }
             .map { r ->
                 OpinionResponse(
                     idResena = r.idResena!!,
@@ -92,6 +99,54 @@ class ResenaService(
                     fecha = r.fecha.toString()
                 )
             }
+
+    /**
+     * HU4.01: índice del área, puntaje por criterio y percepción de alumnos frente a docentes,
+     * calculados con todas las evaluaciones del ciclo (las ocultas por reportes también cuentan
+     * en el promedio, porque el puntaje no es ofensivo; solo se oculta el texto).
+     */
+    @Transactional(readOnly = true)
+    fun resumen(codigoSede: String, area: String): ResumenAreaResponse {
+        val criterios = criterioRepository.findByAreaOrderByOrden(area)
+        val resenas = resenaRepository.findBySedeCodigoAndAreaAndPeriodoOrderByFechaDesc(codigoSede, area, periodoActual)
+        fun media(valores: List<Double>): Double? =
+            if (valores.isEmpty()) null else Math.round(valores.average() * 10) / 10.0
+        return ResumenAreaResponse(
+            codigoSede = codigoSede,
+            area = area,
+            totalEvaluaciones = resenas.size,
+            promedioGeneral = media(resenas.map { promedio(it) }) ?: 0.0,
+            promedioCriterios = criterios.map { c ->
+                CalificacionResumen(
+                    c.idCriterio!!, c.nombre,
+                    media(resenas.mapNotNull { it.calificaciones[c.idCriterio]?.toDouble() }) ?: 0.0
+                )
+            },
+            promedioAlumnos = media(resenas.filter { it.usuario!!.rol == "ALUMNO" }.map { promedio(it) }),
+            promedioDocentes = media(resenas.filter { it.usuario!!.rol == "DOCENTE" }.map { promedio(it) }),
+            alertasReciclaje = resenas.count { it.sinReciclaje }
+        )
+    }
+
+    /** HU4.02: ranking de las sedes de una universidad en un área. */
+    @Transactional(readOnly = true)
+    fun comparar(siglas: String, area: String): List<ComparacionSedeResponse> {
+        val universidad = universidadRepository.findBySiglasIgnoreCase(siglas.trim())
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "La universidad indicada no existe")
+        val porSede = resenaRepository
+            .findBySedeIdUniversidadAndAreaAndPeriodo(universidad.idUniversidad!!, area, periodoActual)
+            .groupBy { it.sede!!.codigo }
+        return sedeRepository.findByIdUniversidadOrderByIdSede(universidad.idUniversidad!!)
+            .map { sede ->
+                val lista = porSede[sede.codigo].orEmpty()
+                ComparacionSedeResponse(
+                    sede.codigo, sede.nombre,
+                    if (lista.isEmpty()) 0.0 else Math.round(lista.map { promedio(it) }.average() * 10) / 10.0,
+                    lista.size
+                )
+            }
+            .sortedWith(compareByDescending<ComparacionSedeResponse> { it.totalEvaluaciones > 0 }.thenByDescending { it.promedio })
+    }
 
     // ------------------------------------------------------------- UPDATE
 
@@ -104,6 +159,7 @@ class ResenaService(
         if (resena.area != request.area || resena.sede!!.codigo != request.codigoSede) {
             throw ApiException(HttpStatus.BAD_REQUEST, "No se puede cambiar la sede ni el área de una evaluación")
         }
+        ReglasUsuario.validarQuePuedePublicar(resena.usuario!!)
         val criterios = validarCriterios(request)
         validarComentario(request.comentario)
 

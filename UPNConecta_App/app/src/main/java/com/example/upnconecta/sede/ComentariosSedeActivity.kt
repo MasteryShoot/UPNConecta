@@ -42,7 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.upnconecta.data.DatosDemo
 import com.example.upnconecta.data.Moderacion
-import com.example.upnconecta.data.Opinion
+import com.example.upnconecta.data.ComunidadRepositorio
+import com.example.upnconecta.data.Ajustes
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.example.upnconecta.data.Preferencias
 import com.example.upnconecta.ui.componentes.BotonAmarillo
 import com.example.upnconecta.ui.componentes.CabeceraSimple
@@ -78,34 +81,38 @@ fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
 
     var areaSeleccionada by remember { mutableStateOf(areaInicial) }
     var comentario by remember { mutableStateOf("") }
-    var anonimo by remember { mutableStateOf(false) }
+    val ajustes = remember { Ajustes(context, preferencias.usuarioActual()?.correo ?: "") }
+    var anonimo by remember { mutableStateOf(ajustes.anonimoPorDefecto) }
     var error by remember { mutableStateOf<String?>(null) }
+    var enviando by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
 
     val yaComento = preferencias.yaComentoArea(sedeId, areaSeleccionada)
 
     fun publicar() {
+        // Primero el filtro en el teléfono (respuesta inmediata); la API vuelve a validar
         error = if (yaComento) {
             "Ya publicaste una opinión sobre esta área en el semestre"
         } else {
             Moderacion.validarComentario(comentario, obligatorio = true)
         }
-        if (error != null) return
-
-        val usuario = preferencias.usuarioActual()
-        preferencias.publicarComentarioArea(
-            sedeId, areaSeleccionada,
-            Opinion(
-                // RN07: si es anónimo se oculta el nombre, pero la cuenta queda registrada
-                autor = if (anonimo) "Anónimo" else usuario?.nombre ?: "Usuario",
-                rol = usuario?.rol ?: "",
-                texto = comentario.trim(),
-                puntaje = 0,
-                etiqueta = "Sugerencia",
-                fecha = ""
+        if (error != null || enviando) return
+        enviando = true
+        alcance.launch {
+            // RN07: si es anónimo se oculta el nombre, pero la cuenta queda registrada
+            ComunidadRepositorio().publicarSugerencia(sedeId, areaSeleccionada, comentario, anonimo).fold(
+                onSuccess = {
+                    preferencias.marcarSugerencia(sedeId, areaSeleccionada)
+                    Toast.makeText(context, "Comentario publicado correctamente", Toast.LENGTH_SHORT).show()
+                    (context as? Activity)?.finish()
+                },
+                onFailure = {
+                    error = it.message
+                    if (it.message?.startsWith("Ya publicaste") == true) preferencias.marcarSugerencia(sedeId, areaSeleccionada)
+                    enviando = false
+                }
             )
-        )
-        Toast.makeText(context, "Comentario enviado correctamente", Toast.LENGTH_SHORT).show()
-        (context as? Activity)?.finish()
+        }
     }
 
     Column(
@@ -187,7 +194,7 @@ fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
             }
 
             Text(
-                "📌 Recuerda: sin lenguaje ofensivo ni datos personales. Las opiniones con 5 reportes se ocultan para revisión.",
+                "📌 Recuerda: un filtro bloquea insultos y datos personales. Las opiniones con 3 reportes se ocultan y la cuenta que acumula 3 opiniones ocultas se suspende.",
                 fontSize = 12.sp, color = GrisTexto
             )
         }
@@ -202,7 +209,7 @@ fun PantallaComentariosSede(sedeId: String, areaInicial: String) {
             if (error != null) {
                 Text(error!!, color = Rojo, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
-            BotonAmarillo("Enviar comentario", onClick = { publicar() }, habilitado = !yaComento)
+            BotonAmarillo(if (enviando) "Enviando..." else "Enviar comentario", onClick = { publicar() }, habilitado = !yaComento && !enviando)
         }
     }
 }

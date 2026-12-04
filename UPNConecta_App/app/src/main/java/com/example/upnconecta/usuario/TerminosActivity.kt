@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.upnconecta.data.Catalogo
@@ -65,21 +68,65 @@ class TerminosActivity : ComponentActivity() {
     }
 }
 
-/** Mismo texto en esta pantalla y en el diálogo del Perfil. */
+/** Cláusula con título en negrita y su texto. */
+data class Clausula(val titulo: String, val texto: String)
+
+/**
+ * Mismo texto en esta pantalla y en el diálogo del Perfil.
+ * Cubre lo que pide el curso: continuidad del servicio, protección de datos con los
+ * derechos ARCO (Ley N.° 29733) y las consecuencias del uso indebido de la aplicación.
+ */
 object TextosPrivacidad {
+    const val VERSION = "Versión 2.0 · diciembre de 2026"
+
     val reglasDeUso = listOf(
-        "Usarás Campus Conecta de forma respetuosa. Tus calificaciones deben basarse en experiencias reales dentro de tu universidad.",
-        "No se permite contenido ofensivo, información falsa ni datos personales de terceros. Lo que incumpla estas reglas puede ocultarse o eliminarse.",
-        "Puedes opinar de forma anónima: tu nombre no se muestra a nadie, pero la cuenta queda registrada para poder moderar.",
-        "No usarás cuentas ajenas ni intentarás manipular los resultados. Si incumples las reglas varias veces, la cuenta puede suspenderse hasta por 7 días."
+        Clausula(
+            "Objeto y aceptación",
+            "Campus Conecta permite a estudiantes y docentes de universidades habilitadas calificar las áreas de su sede y a sus docentes. Al aceptar estos términos te comprometes a cumplirlos; si no los aceptas, no podrás usar la aplicación."
+        ),
+        Clausula(
+            "Cuenta institucional",
+            "Ingresas con tu correo institucional. La cuenta es personal e intransferible: no puedes prestarla ni usar la de otra persona. Eres responsable de lo que se publique con ella."
+        ),
+        Clausula(
+            "Contenido permitido",
+            "Tus calificaciones y comentarios deben basarse en experiencias reales dentro de tu universidad. Un filtro automático bloquea antes de publicar los insultos, groserías y datos personales (DNI, celulares o correos), aunque se escriban con números, símbolos o letras separadas."
+        ),
+        Clausula(
+            "Uso indebido y sanciones",
+            "Está prohibido publicar contenido ofensivo, discriminatorio o falso, suplantar a otra persona, manipular resultados o extraer información de la app de forma automática. Cualquier miembro puede reportar una publicación: con 3 reportes de personas distintas se oculta. Si a una cuenta le ocultan 3 publicaciones, queda suspendida para publicar y calificar; en casos graves la cuenta puede eliminarse."
+        ),
+        Clausula(
+            "Continuidad del servicio",
+            "Para que el servicio no se interrumpa ni se pierda información: los datos se guardan en un servidor en la nube con conexión cifrada (HTTPS); la estructura de la base de datos está versionada, lo que permite restaurarla en un servidor nuevo; y el teléfono guarda una copia de las sedes y de tu historial para que puedas consultar la app sin conexión. Si un cambio afecta tus datos o estos términos, te avisaremos y te pediremos aceptarlos de nuevo."
+        ),
+        Clausula(
+            "Propiedad del contenido",
+            "Tus opiniones siguen siendo tuyas. Al publicarlas autorizas que se muestren a la comunidad de tu universidad dentro de la app. Las marcas y fotos de cada universidad pertenecen a sus titulares."
+        )
     )
 
     val privacidad = listOf(
-        "Qué datos usamos: tu nombre, tu correo institucional, tu universidad, tu sede y las calificaciones que envías. Tu contraseña de Microsoft nunca pasa por la app.",
-        "Ubicación: solo se usa, si das permiso, para mostrarte en el mapa las sedes más cercanas. No la guardamos ni la enviamos al servidor.",
-        "Notificaciones: si las activas, te avisamos de sorteos y novedades de tu sede. Puedes desactivarlas cuando quieras desde el Perfil o desde los ajustes del teléfono.",
-        "Dónde se guardan: tus calificaciones viajan cifradas (HTTPS) a nuestro servidor. En el teléfono solo queda tu historial y una copia de las sedes para usar la app sin conexión.",
-        "Tus derechos (Ley N.° 29733 de Protección de Datos Personales): puedes pedir ver, corregir o eliminar tus datos escribiendo al equipo del proyecto. No usamos tus datos para publicidad."
+        Clausula(
+            "Datos que tratamos y para qué",
+            "Tu nombre, correo institucional, universidad, sede, las calificaciones y comentarios que envías y la fecha en que aceptaste estos términos. Solo se usan para que la app funcione y para moderar. Tu contraseña de Microsoft nunca pasa por la app y no usamos tus datos para publicidad."
+        ),
+        Clausula(
+            "Ubicación y notificaciones",
+            "La ubicación solo se usa, si das permiso, para ordenar las sedes por cercanía; no se guarda ni se envía al servidor. Las notificaciones de sorteos y novedades se pueden apagar desde el Perfil."
+        ),
+        Clausula(
+            "Cómo protegemos tus datos",
+            "Las contraseñas se guardan cifradas (BCrypt), la sesión usa un token que vence en 7 días y la comunicación viaja cifrada. Las opiniones públicas nunca muestran tu correo ni tu código, y si eliges publicar como anónimo tampoco se muestra tu nombre."
+        ),
+        Clausula(
+            "Tus derechos ARCO (Ley N.° 29733)",
+            "Acceso: en Perfil › Mis datos ves todo lo que guardamos de ti. Rectificación: ahí mismo puedes corregir tu nombre. Cancelación: puedes eliminar tu cuenta; se borran tus datos y todo lo que publicaste. Oposición: puedes publicar como anónimo, apagar las notificaciones y negar la ubicación sin dejar de usar la app. Las solicitudes desde la app se atienden al instante."
+        ),
+        Clausula(
+            "Conservación y terceros",
+            "Conservamos tus datos mientras tu cuenta esté activa. No los vendemos ni los cedemos. Para funcionar usamos servicios de terceros: Render (servidor), Microsoft (inicio de sesión) y Google (mapas y notificaciones)."
+        )
     )
 }
 
@@ -144,6 +191,8 @@ fun PantallaTerminos() {
                 color = GrisTexto, fontSize = 14.sp
             )
             Spacer(Modifier.height(20.dp))
+            Text(TextosPrivacidad.VERSION, color = GrisTexto, fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
             Seccion("Términos y Condiciones", TextosPrivacidad.reglasDeUso)
             Spacer(Modifier.height(12.dp))
             Seccion("Política de Privacidad", TextosPrivacidad.privacidad)
@@ -181,10 +230,21 @@ fun PantallaTerminos() {
 }
 
 @Composable
-private fun Seccion(titulo: String, puntos: List<String>) {
+private fun Seccion(titulo: String, clausulas: List<Clausula>) {
     Text(titulo, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     Spacer(Modifier.height(8.dp))
-    puntos.forEachIndexed { i, punto ->
-        Text("${i + 1}. $punto", fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
-    }
+    clausulas.forEachIndexed { i, c -> TextoClausula(i + 1, c) }
+}
+
+/** "1. Título. Texto..." con el título en negrita. */
+@Composable
+fun TextoClausula(numero: Int, clausula: Clausula) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("$numero. ${clausula.titulo}. ") }
+            append(clausula.texto)
+        },
+        fontSize = 13.sp,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
 }

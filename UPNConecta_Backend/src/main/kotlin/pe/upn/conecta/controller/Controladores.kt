@@ -38,6 +38,18 @@ import pe.upn.conecta.repository.SedeRepository
 import pe.upn.conecta.repository.UniversidadRepository
 import pe.upn.conecta.service.AuthService
 import pe.upn.conecta.service.ResenaService
+import pe.upn.conecta.service.ComunidadService
+import pe.upn.conecta.service.PrivacidadService
+import pe.upn.conecta.dto.ComparacionSedeResponse
+import pe.upn.conecta.dto.EvaluacionDocenteRequest
+import pe.upn.conecta.dto.EvaluacionDocenteResponse
+import pe.upn.conecta.dto.MisDatosResponse
+import pe.upn.conecta.dto.PublicacionResponse
+import pe.upn.conecta.dto.RectificarRequest
+import pe.upn.conecta.dto.ReporteRequest
+import pe.upn.conecta.dto.ResumenAreaResponse
+import pe.upn.conecta.dto.SorteosResponse
+import pe.upn.conecta.dto.SugerenciaRequest
 
 /** Datos maestros que la app necesita para armar el formulario. */
 @RestController
@@ -133,6 +145,18 @@ class ResenaController(private val resenaService: ResenaService) {
     fun listar(@RequestParam sede: String, @RequestParam area: String): List<OpinionResponse> =
         resenaService.listarPorArea(sede, area)
 
+    // HU4.01: índice, criterios y alumnos frente a docentes (público)
+    @GetMapping("/resumen")
+    @Operation(summary = "Resultados del área en el ciclo actual")
+    fun resumen(@RequestParam sede: String, @RequestParam area: String): ResumenAreaResponse =
+        resenaService.resumen(sede, area)
+
+    // HU4.02: ranking de sedes de una universidad (público)
+    @GetMapping("/comparar")
+    @Operation(summary = "Compara las sedes de una universidad en un área")
+    fun comparar(@RequestParam universidad: String, @RequestParam area: String): List<ComparacionSedeResponse> =
+        resenaService.comparar(universidad, area)
+
     // UPDATE
     @PutMapping("/{idResena}")
     @SecurityRequirement(name = "sesion")
@@ -193,4 +217,98 @@ class AuthController(private val authService: AuthService) {
     fun aceptarTerminos(
         @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
     ): UsuarioResponse = authService.aceptarTerminos(usuario)
+}
+
+/** Evaluación de docentes, sugerencias, reportes y sorteos (Examen Final). */
+@RestController
+@RequestMapping("/api")
+class ComunidadController(private val comunidad: ComunidadService) {
+
+    @PostMapping("/docentes/{codigo}/evaluaciones")
+    @ResponseStatus(HttpStatus.CREATED)
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "HU3.02: evaluar a un docente (una vez por ciclo)")
+    fun evaluarDocente(
+        @PathVariable codigo: String,
+        @Valid @RequestBody request: EvaluacionDocenteRequest,
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): EvaluacionDocenteResponse = comunidad.evaluarDocente(codigo, request, usuario)
+
+    @GetMapping("/docentes/{codigo}/evaluaciones/mia")
+    @SecurityRequirement(name = "sesion")
+    fun miEvaluacionDocente(
+        @PathVariable codigo: String,
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): EvaluacionDocenteResponse = comunidad.miEvaluacionDocente(codigo, usuario)
+
+    @GetMapping("/docentes/{codigo}/evaluaciones")
+    @Operation(summary = "Reseñas públicas de un docente")
+    fun resenasDocente(@PathVariable codigo: String): List<PublicacionResponse> =
+        comunidad.resenasDocente(codigo)
+
+    @PostMapping("/sugerencias")
+    @ResponseStatus(HttpStatus.CREATED)
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "HU3.03: comentario o sugerencia sobre un área (pasa por el filtro de contenido)")
+    fun publicarSugerencia(
+        @Valid @RequestBody request: SugerenciaRequest,
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): PublicacionResponse = comunidad.publicarSugerencia(request, usuario)
+
+    @GetMapping("/sugerencias")
+    fun sugerencias(
+        @RequestParam sede: String,
+        @RequestParam area: String,
+        @Parameter(hidden = true) @RequestAttribute(name = USUARIO, required = false) usuario: String?
+    ): List<PublicacionResponse> = comunidad.sugerencias(sede, area, usuario)
+
+    @PostMapping("/reportes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "HU7.01: reportar una publicación ofensiva o falsa (3 reportes la ocultan)")
+    fun reportar(
+        @Valid @RequestBody request: ReporteRequest,
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): MensajeResponse = MensajeResponse(comunidad.reportar(request, usuario))
+
+    @GetMapping("/sorteos")
+    @SecurityRequirement(name = "sesion")
+    fun sorteos(@Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String): SorteosResponse =
+        comunidad.sorteos(usuario)
+
+    @PostMapping("/sorteos/{idSorteo}/inscripcion")
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "HU6.01: inscribirse en un sorteo")
+    fun inscribir(
+        @PathVariable idSorteo: String,
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): MensajeResponse = MensajeResponse(comunidad.inscribir(idSorteo, usuario))
+}
+
+/** Derechos ARCO (Ley N.° 29733): acceso, rectificación y cancelación de los datos personales. */
+@RestController
+@RequestMapping("/api/usuarios/me")
+class PrivacidadController(private val privacidad: PrivacidadService) {
+
+    @GetMapping("/datos")
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "ARCO - Acceso: todo lo que la app guarda de la persona")
+    fun misDatos(@Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String): MisDatosResponse =
+        privacidad.misDatos(usuario)
+
+    @PutMapping
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "ARCO - Rectificación: corregir el nombre")
+    fun rectificar(
+        @Valid @RequestBody request: RectificarRequest,
+        @Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String
+    ): UsuarioResponse = privacidad.rectificar(usuario, request.nombreCompleto)
+
+    @DeleteMapping
+    @SecurityRequirement(name = "sesion")
+    @Operation(summary = "ARCO - Cancelación: eliminar la cuenta y lo que publicó")
+    fun eliminar(@Parameter(hidden = true) @RequestAttribute(USUARIO) usuario: String): MensajeResponse {
+        privacidad.eliminarCuenta(usuario)
+        return MensajeResponse("Tu cuenta y tus datos fueron eliminados")
+    }
 }

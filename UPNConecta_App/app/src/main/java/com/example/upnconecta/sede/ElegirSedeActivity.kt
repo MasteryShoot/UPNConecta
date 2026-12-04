@@ -53,6 +53,7 @@ import com.example.upnconecta.data.CuentaRepositorio
 import com.example.upnconecta.data.DatosDemo
 import com.example.upnconecta.data.Preferencias
 import com.example.upnconecta.data.Sede
+import com.example.upnconecta.data.ComunidadRepositorio
 import com.example.upnconecta.data.remote.RetrofitClient
 import com.example.upnconecta.inicio.HomeActivity
 import com.example.upnconecta.ui.componentes.Etiqueta
@@ -92,10 +93,22 @@ fun PantallaElegirSede() {
     var cargando by remember { mutableStateOf(Catalogo.sedes.isEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // HU4.02: índice de cada sede = promedio de sus áreas evaluadas (calculado por la API)
+    var indices by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+
     // Se piden las sedes de la universidad a la API; mientras tanto se ve la copia guardada
     LaunchedEffect(Catalogo.universidad.siglas) {
         Catalogo.actualizar().onFailure { if (Catalogo.sedes.isEmpty()) error = it.message }
         cargando = false
+        val comunidad = ComunidadRepositorio()
+        val porSede = mutableMapOf<String, MutableList<Float>>()
+        DatosDemo.areas.forEach { area ->
+            comunidad.compararSedes(Catalogo.universidad.siglas, area.id).onSuccess { lista ->
+                lista.filter { it.totalEvaluaciones > 0 }
+                    .forEach { porSede.getOrPut(it.codigoSede) { mutableListOf() }.add(it.promedio.toFloat()) }
+            }
+        }
+        indices = porSede.mapValues { (_, v) -> v.average().toFloat() }
     }
 
     fun elegir(sede: Sede) {
@@ -140,7 +153,7 @@ fun PantallaElegirSede() {
         items(Catalogo.sedes) { sede ->
             TarjetaSede(
                 sede = sede,
-                indice = indiceSede(preferencias, sede.id),
+                indice = indices[sede.id] ?: indiceSede(preferencias, sede.id),
                 esMiSede = sede.id == sedeActual,
                 onClick = { elegir(sede) }
             )
@@ -192,9 +205,13 @@ fun TarjetaSede(sede: Sede, indice: Float, esMiSede: Boolean, onClick: () -> Uni
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Star, null, tint = Amarillo, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(3.dp))
-                Text("%.1f".format(indice), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Spacer(Modifier.width(6.dp))
-                Text("${estado.emoji} ${estado.texto}", color = estado.color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                if (indice > 0f) {
+                    Text("%.1f".format(indice), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("${estado.emoji} ${estado.texto}", color = estado.color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Text("Sin evaluaciones aún", color = GrisTexto, fontSize = 11.sp)
+                }
             }
         }
     }

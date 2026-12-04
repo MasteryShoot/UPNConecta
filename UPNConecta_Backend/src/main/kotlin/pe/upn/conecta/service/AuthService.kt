@@ -189,7 +189,7 @@ class AuthService(
     private fun conToken(u: Usuario, universidad: Universidad) =
         aResponse(u, universidad).copy(token = tokenService.crear(u.codigo))
 
-    private fun aResponse(u: Usuario, universidad: Universidad) = UsuarioResponse(
+    fun aResponse(u: Usuario, universidad: Universidad) = UsuarioResponse(
         codigo = u.codigo,
         correo = u.correo,
         nombreCompleto = u.nombreCompleto,
@@ -199,7 +199,8 @@ class AuthService(
         proveedor = u.proveedor,
         nombreUniversidad = universidad.nombre,
         colorUniversidad = universidad.colorAcento,
-        terminosAceptados = u.terminosAceptados != null
+        terminosAceptados = u.terminosAceptados != null,
+        suspendido = u.suspendido
     )
 
     /** Campos que se leen de la respuesta de Microsoft Graph. */

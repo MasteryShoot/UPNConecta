@@ -159,7 +159,8 @@ data class UsuarioResponse(
     val colorUniversidad: String = "#FFD100",
     // false: la app debe mostrar los Términos y Condiciones antes de dejarlo entrar
     val terminosAceptados: Boolean = false,
-    val token: String? = null
+    val token: String? = null,
+    val suspendido: Boolean = false
 )
 
 data class UniversidadResponse(
@@ -170,4 +171,111 @@ data class UniversidadResponse(
     val colorAcento: String = "#FFD100",
     // true cuando ya se puede ingresar con su correo
     val habilitada: Boolean = false
+)
+
+// ------------------------------------------------ Examen Final: comunidad
+
+/** HU4.01 y HU4.02: resultados reales de un área (ya no son datos de ejemplo). */
+data class ResumenAreaResponse(
+    val codigoSede: String,
+    val area: String,
+    val totalEvaluaciones: Int,
+    val promedioGeneral: Double,
+    val promedioCriterios: List<CalificacionResumen>,
+    val promedioAlumnos: Double?,
+    val promedioDocentes: Double?,
+    val alertasReciclaje: Int
+)
+
+data class CalificacionResumen(val idCriterio: Int, val nombre: String, val promedio: Double)
+
+/** HU4.02: posición de cada sede de la universidad en un área. */
+data class ComparacionSedeResponse(
+    val codigoSede: String,
+    val nombre: String,
+    val promedio: Double,
+    val totalEvaluaciones: Int
+)
+
+data class EvaluacionDocenteRequest(
+    @field:Min(1, message = "Califica los cuatro criterios") @field:Max(5) val metodologia: Int,
+    @field:Min(1, message = "Califica los cuatro criterios") @field:Max(5) val puntualidad: Int,
+    @field:Min(1, message = "Califica los cuatro criterios") @field:Max(5) val dominioTema: Int,
+    @field:Min(1, message = "Califica los cuatro criterios") @field:Max(5) val respeto: Int,
+    @field:Size(max = 500, message = "La reseña no puede superar los 500 caracteres")
+    val comentario: String? = null,
+    val esAnonima: Boolean = true
+)
+
+data class EvaluacionDocenteResponse(
+    val idEvaluacion: Int,
+    val codigoDocente: String,
+    val periodo: String,
+    val promedio: Double,
+    val esAnonima: Boolean,
+    val fecha: String
+)
+
+/** Opinión pública de la comunidad (reseña de área, sugerencia o reseña de docente). */
+data class PublicacionResponse(
+    val id: Int,
+    // RESENA, SUGERENCIA o DOCENTE: se usa al reportar
+    val tipo: String,
+    val autor: String,
+    val rol: String,
+    val texto: String,
+    val promedio: Double,
+    val fecha: String,
+    val propia: Boolean = false
+)
+
+data class SugerenciaRequest(
+    @field:NotBlank(message = "La sede es obligatoria") val codigoSede: String,
+    @field:NotBlank(message = "El área es obligatoria") val area: String,
+    @field:NotBlank(message = "Escribe tu comentario o sugerencia")
+    @field:Size(max = 500, message = "El texto no puede superar los 500 caracteres")
+    val texto: String,
+    val esAnonima: Boolean = false
+)
+
+data class ReporteRequest(
+    @field:NotBlank val tipo: String,
+    val idContenido: Int,
+    @field:NotBlank(message = "Elige el motivo del reporte") val motivo: String
+)
+
+data class SorteoResponse(
+    val idSorteo: String,
+    val titulo: String,
+    val detalle: String,
+    val fechaCierre: String,
+    val inscritos: Long,
+    val inscrito: Boolean
+)
+
+/** Boletos = áreas de su sede que la persona evaluó en el ciclo (RN: no depende de la nota). */
+data class SorteosResponse(
+    val boletos: Int,
+    val totalAreas: Int,
+    val sorteos: List<SorteoResponse>
+)
+
+/** Derecho ARCO de rectificación. */
+data class RectificarRequest(
+    @field:NotBlank(message = "El nombre es obligatorio")
+    @field:Size(min = 3, max = 100, message = "El nombre debe tener entre 3 y 100 caracteres")
+    val nombreCompleto: String
+)
+
+/** Derecho ARCO de acceso: todo lo que la API guarda de la persona. */
+data class MisDatosResponse(
+    val cuenta: UsuarioResponse,
+    val terminosAceptadosEl: String?,
+    val evaluacionesDeAreas: Int,
+    val evaluacionesDeDocentes: Int,
+    val sugerencias: Int,
+    val reportesEnviados: Int,
+    val sorteosInscritos: Int,
+    val suspendido: Boolean,
+    val detalle: List<String>
 )

@@ -57,6 +57,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.upnconecta.data.DatosDemo
+import com.example.upnconecta.data.ComunidadRepositorio
+import com.example.upnconecta.data.Moderacion
+import com.example.upnconecta.data.remote.MisDatosApi
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.example.upnconecta.data.MiEvaluacion
 import com.example.upnconecta.data.Preferencias
 import com.example.upnconecta.data.Roles
@@ -127,6 +138,16 @@ fun PantallaPerfil(refresco: Int) {
         Insignia("♻️", "Eco-guardián", "Evaluaste sostenibilidad", evaluoSostenibilidad),
         Insignia("💬", "Voz del campus", "Publicaste una opinión", comentarios > 0)
     )
+
+    // Derechos ARCO
+    val alcance = rememberCoroutineScope()
+    val comunidad = remember { ComunidadRepositorio() }
+    var misDatos by remember { mutableStateOf<MisDatosApi?>(null) }
+    var editarNombre by remember { mutableStateOf(false) }
+    var confirmarBorrado by remember { mutableStateOf(false) }
+    var procesando by remember { mutableStateOf(false) }
+
+    fun avisar(texto: String?) = Toast.makeText(context, texto ?: "No se pudo completar", Toast.LENGTH_LONG).show()
 
     fun cerrarSesion() {
         preferencias.cerrarSesion()
@@ -270,6 +291,40 @@ fun PantallaPerfil(refresco: Int) {
                 }
             }
 
+            // Ley N.° 29733: la persona ejerce sus derechos desde la app, sin trámites
+            item { Titulo("Privacidad y mis datos") }
+            item {
+                TarjetaBlanca(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Derechos ARCO: acceso, rectificación, cancelación y oposición.",
+                            color = GrisTexto, fontSize = 12.sp
+                        )
+                        TextButton(enabled = !procesando, onClick = {
+                            procesando = true
+                            alcance.launch {
+                                comunidad.misDatos().fold(onSuccess = { misDatos = it }, onFailure = { avisar(it.message) })
+                                procesando = false
+                            }
+                        }) { Text("🔍  Ver mis datos (acceso)", color = Negro, fontWeight = FontWeight.SemiBold) }
+                        TextButton(onClick = { editarNombre = true }) {
+                            Text("✏️  Corregir mi nombre (rectificación)", color = Negro, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = { confirmarBorrado = true }) {
+                            Text("🗑️  Eliminar mi cuenta (cancelación)", color = Rojo, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text(
+                            "Oposición: publica como anónimo y apaga las notificaciones en Ajustes.",
+                            color = GrisTexto, fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
             item {
                 OutlinedButton(
                     onClick = { cerrarSesion() },
@@ -288,6 +343,117 @@ fun PantallaPerfil(refresco: Int) {
     if (verTerminos) {
         DialogoTerminos(onAceptar = { verTerminos = false }, onCerrar = { verTerminos = false })
     }
+
+    misDatos?.let { datos -> DialogoMisDatos(datos) { misDatos = null } }
+
+    if (editarNombre) {
+        var nombre by remember { mutableStateOf(usuario.nombre) }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { editarNombre = false },
+            containerColor = Blanco,
+            title = { Text("Corregir mi nombre") },
+            text = {
+                Column {
+                    OutlinedTextField(value = nombre, onValueChange = { nombre = it.take(100); error = null }, singleLine = true)
+                    error?.let { Text(it, color = Rojo, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !procesando, onClick = {
+                    error = when {
+                        nombre.trim().length < 3 -> "Escribe tu nombre completo"
+                        Moderacion.esOfensivo(nombre) -> "El nombre no puede contener lenguaje ofensivo"
+                        else -> null
+                    }
+                    if (error != null) return@TextButton
+                    procesando = true
+                    alcance.launch {
+                        comunidad.rectificarNombre(nombre).fold(
+                            onSuccess = { cuenta ->
+                                preferencias.guardarCuenta(cuenta.nombreCompleto, cuenta.correo, cuenta.sedeCodigo)
+                                editarNombre = false
+                                avisar("Nombre actualizado")
+                                (context as? ConectaActivity)?.refresco?.let { it.intValue++ }
+                            },
+                            onFailure = { error = it.message }
+                        )
+                        procesando = false
+                    }
+                }) { Text("Guardar", color = Negro, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { editarNombre = false }) { Text("Cancelar", color = GrisTexto) } }
+        )
+    }
+
+    if (confirmarBorrado) {
+        AlertDialog(
+            onDismissRequest = { confirmarBorrado = false },
+            containerColor = Blanco,
+            title = { Text("¿Eliminar tu cuenta?") },
+            text = {
+                Text(
+                    "Se borrarán tu cuenta, tus calificaciones, reseñas, sugerencias e inscripciones, " +
+                        "en el servidor y en este teléfono. Esta acción no se puede deshacer.",
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = !procesando, onClick = {
+                    procesando = true
+                    alcance.launch {
+                        comunidad.eliminarCuenta().fold(
+                            onSuccess = { mensaje ->
+                                HistorialDb(context).borrarDatosDe(usuario.correo)
+                                Ajustes(context, usuario.correo).borrar()
+                                preferencias.borrarDatosDe(usuario.correo)
+                                avisar(mensaje)
+                                context.abrir(LoginActivity::class.java) {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                }
+                            },
+                            onFailure = { avisar(it.message); procesando = false }
+                        )
+                    }
+                }) { Text("Sí, eliminar", color = Rojo, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmarBorrado = false }) { Text("Cancelar", color = GrisTexto) } }
+        )
+    }
+}
+
+/** Derecho de acceso: muestra todo lo que la API guarda de la persona. */
+@Composable
+private fun DialogoMisDatos(datos: MisDatosApi, onCerrar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        containerColor = Blanco,
+        title = { Text("Mis datos en Campus Conecta") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val c = datos.cuenta
+                Text("Nombre: ${c.nombreCompleto}", fontSize = 13.sp)
+                Text("Correo: ${c.correo}", fontSize = 13.sp)
+                Text("Código: ${c.codigo} · Rol: ${c.rol.lowercase()}", fontSize = 13.sp)
+                Text("Universidad: ${c.universidad} · Sede: ${c.sedeCodigo?.let { cod -> Catalogo.sedes.firstOrNull { it.id == cod }?.nombre ?: cod } ?: "sin elegir"}", fontSize = 13.sp)
+                Text("Ingreso con: ${if (c.proveedor == "MICROSOFT") "Microsoft 365" else "correo y contraseña"}", fontSize = 13.sp)
+                Text("Términos aceptados: ${datos.terminosAceptadosEl?.take(16)?.replace("T", " ") ?: "no"}", fontSize = 13.sp)
+                if (datos.suspendido) {
+                    Text("Cuenta suspendida para publicar por uso indebido.", color = Rojo, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Evaluaciones de áreas: ${datos.evaluacionesDeAreas} · de docentes: ${datos.evaluacionesDeDocentes}\n" +
+                        "Sugerencias: ${datos.sugerencias} · Reportes enviados: ${datos.reportesEnviados} · Sorteos: ${datos.sorteosInscritos}",
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                )
+                datos.detalle.forEach { Text("• $it", fontSize = 12.sp, color = GrisTexto) }
+                Spacer(Modifier.height(6.dp))
+                Text("La ubicación no se guarda en el servidor. Tu contraseña está cifrada y no se muestra.", fontSize = 11.sp, color = GrisTexto)
+            }
+        },
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Cerrar", color = Negro, fontWeight = FontWeight.Bold) } }
+    )
 }
 
 @Composable

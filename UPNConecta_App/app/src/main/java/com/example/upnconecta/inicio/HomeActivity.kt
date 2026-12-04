@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import com.example.upnconecta.data.ComunidadRepositorio
 import com.example.upnconecta.data.Ajustes
 import com.example.upnconecta.data.remote.Notificaciones
 import android.content.Intent
@@ -180,8 +181,15 @@ fun PantallaHome(refresco: Int) {
         )
     }
 
-    // Se recalcula cada vez que cambia "refresco" (al volver de otra pantalla)
-    val resumenes = DatosDemo.areas.associate { it.id to preferencias.resumenArea(sede.id, it.id) }
+    // Resultados reales de cada área (API). Mientras llegan se usa la copia guardada en el teléfono
+    var resultadosListos by remember { mutableStateOf(0) }
+    LaunchedEffect(refresco) {
+        ComunidadRepositorio().actualizarResumenes(preferencias, sede.id, DatosDemo.areas.map { it.id })
+        resultadosListos++
+    }
+    val resumenes = remember(resultadosListos, refresco) {
+        DatosDemo.areas.associate { it.id to preferencias.resumenArea(sede.id, it.id) }
+    }
     val evaluadas = preferencias.areasEvaluadas(sede.id)
     val mejores = DatosDemo.areas
         .filter { resumenes.getValue(it.id).sinDatos.not() }

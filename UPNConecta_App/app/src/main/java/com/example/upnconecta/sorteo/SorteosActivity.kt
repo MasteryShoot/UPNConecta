@@ -40,7 +40,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.upnconecta.data.DatosDemo
 import com.example.upnconecta.data.Preferencias
-import com.example.upnconecta.data.Sorteo
+import com.example.upnconecta.data.ComunidadRepositorio
+import com.example.upnconecta.data.remote.SorteoApi
+import com.example.upnconecta.data.remote.SorteosApi
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.example.upnconecta.ui.theme.Rojo
+import kotlinx.coroutines.launch
 import com.example.upnconecta.ui.componentes.BarraNavegacion
 import com.example.upnconecta.ui.componentes.BotonAmarillo
 import com.example.upnconecta.ui.componentes.ConectaActivity
@@ -90,8 +99,17 @@ fun PantallaSorteos(refresco: Int) {
     val preferencias = remember { Preferencias(context) }
     val usuario = preferencias.usuarioActual()
     val sedeId = usuario?.sedeId ?: Catalogo.sede(null).id
-    val total = DatosDemo.areas.size
-    val boletos = preferencias.areasEvaluadas(sedeId)
+    val alcance = rememberCoroutineScope()
+    val comunidad = remember { ComunidadRepositorio() }
+
+    // HU6.01: sorteos, inscritos y boletos vienen de la API (los boletos se cuentan en el servidor)
+    var datos by remember { mutableStateOf<SorteosApi?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(refresco) {
+        comunidad.sorteos().fold(onSuccess = { datos = it; error = null }, onFailure = { error = it.message })
+    }
+    val total = datos?.totalAreas ?: DatosDemo.areas.size
+    val boletos = datos?.boletos ?: preferencias.areasEvaluadas(sedeId)
 
     Scaffold(
         containerColor = Fondo,
@@ -198,46 +216,43 @@ fun PantallaSorteos(refresco: Int) {
                 )
             }
 
-            items(DatosDemo.sorteos) { sorteo ->
+            if (error != null) {
+                item {
+                    Text(error!!, color = Rojo, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            } else if (datos == null) {
+                item {
+                    Text("Cargando sorteos...", color = GrisTexto, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
+
+            items(datos?.sorteos.orEmpty()) { sorteo ->
                 TarjetaSorteo(
                     sorteo = sorteo,
-                    inscrito = preferencias.estaInscrito(sorteo.id),
                     onParticipar = {
                         if (boletos == 0) {
                             Toast.makeText(context, "Califica al menos un área de tu sede para participar", Toast.LENGTH_LONG).show()
-                        } else {
-                            preferencias.inscribirSorteo(sorteo.id)
-                            Toast.makeText(context, "¡Te inscribiste en ${sorteo.titulo}!", Toast.LENGTH_SHORT).show()
-                            // Se vuelve a dibujar la pantalla con el nuevo estado
-                            (context as? ConectaActivity)?.refresco?.let { it.intValue++ }
+                        } else alcance.launch {
+                            comunidad.inscribir(sorteo.idSorteo).fold(
+                                onSuccess = { mensaje ->
+                                    preferencias.inscribirSorteo(sorteo.idSorteo)
+                                    Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+                                    // Se vuelve a pedir la lista con el nuevo estado
+                                    (context as? ConectaActivity)?.refresco?.let { it.intValue++ }
+                                },
+                                onFailure = { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                            )
                         }
                     }
                 )
-            }
-
-            item {
-                TarjetaBlanca(
-                    Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Últimos ganadores de la sede", fontWeight = FontWeight.Bold)
-                        DatosDemo.ganadores.forEach { (nombre, premio) ->
-                            Row {
-                                Text("🏅 $nombre", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                Text(premio, color = GrisTexto, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun TarjetaSorteo(sorteo: Sorteo, inscrito: Boolean, onParticipar: () -> Unit) {
+private fun TarjetaSorteo(sorteo: SorteoApi, onParticipar: () -> Unit) {
+    val inscrito = sorteo.inscrito
     TarjetaBlanca(
         Modifier
             .padding(horizontal = 16.dp)
@@ -247,7 +262,7 @@ private fun TarjetaSorteo(sorteo: Sorteo, inscrito: Boolean, onParticipar: () ->
             Text(sorteo.titulo, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(sorteo.detalle, color = GrisTexto, fontSize = 13.sp)
             Text(
-                "${sorteo.cierre} · ${sorteo.inscritos + if (inscrito) 1 else 0} inscritos",
+                "${sorteo.fechaCierre} · ${sorteo.inscritos} inscritos",
                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(12.dp))

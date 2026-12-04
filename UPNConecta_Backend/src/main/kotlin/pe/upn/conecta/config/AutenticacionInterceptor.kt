@@ -16,17 +16,24 @@ import pe.upn.conecta.service.TokenService
 class AutenticacionInterceptor(private val tokenService: TokenService) : HandlerInterceptor {
 
     override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
-        // Las opiniones son públicas: no hace falta iniciar sesión para leerlas
-        if (request.method == "GET" && request.requestURI.trimEnd('/') == "/api/resenas") return true
-
         val cabecera = request.getHeader(HttpHeaders.AUTHORIZATION) ?: ""
         val codigo = if (cabecera.startsWith("Bearer ")) tokenService.verificar(cabecera.removePrefix("Bearer ")) else null
+
+        // Las opiniones y los resultados son públicos: se leen sin iniciar sesión
+        if (request.method == "GET" && esLecturaPublica(request.requestURI.trimEnd('/'))) {
+            if (codigo != null) request.setAttribute(USUARIO, codigo)
+            return true
+        }
         if (codigo == null) {
             throw ApiException(HttpStatus.UNAUTHORIZED, "Tu sesión no es válida. Vuelve a iniciar sesión.")
         }
         request.setAttribute(USUARIO, codigo)
         return true
     }
+
+    private fun esLecturaPublica(ruta: String): Boolean =
+        ruta in listOf("/api/resenas", "/api/resenas/resumen", "/api/resenas/comparar", "/api/sugerencias") ||
+            (ruta.startsWith("/api/docentes/") && ruta.endsWith("/evaluaciones"))
 
     companion object {
         const val USUARIO = "codigoUsuario"
@@ -36,6 +43,10 @@ class AutenticacionInterceptor(private val tokenService: TokenService) : Handler
 @Configuration
 class ConfiguracionWeb(private val autenticacion: AutenticacionInterceptor) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
-        registry.addInterceptor(autenticacion).addPathPatterns("/api/resenas", "/api/resenas/**", "/api/usuarios/**")
+        registry.addInterceptor(autenticacion).addPathPatterns(
+            "/api/resenas", "/api/resenas/**", "/api/usuarios/**",
+            "/api/docentes/*/evaluaciones", "/api/docentes/*/evaluaciones/**",
+            "/api/sugerencias", "/api/reportes", "/api/sorteos", "/api/sorteos/**"
+        )
     }
 }
